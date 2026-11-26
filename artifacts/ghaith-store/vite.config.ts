@@ -17,6 +17,6 @@ export default defineConfig({
     dedupe: ["react", "react-dom"],
   },
   build: { outDir: "dist/public", emptyOutDir: true },
-  server: { host: "0.0.0.0", port, strictPort: true, proxy: { "/api": apiTarget } },
-  preview: { host: "0.0.0.0", port, strictPort: true, proxy: { "/api": apiTarget } },
+  server: { host: "0.0.0.0", allowedHosts: process.env.REPLIT_DEV_DOMAIN ? [process.env.REPLIT_DEV_DOMAIN] : [], port, strictPort: true, proxy: { "/api": apiTarget } },
+  preview: { host: "0.0.0.0", allowedHosts: process.env.REPLIT_DEV_DOMAIN ? [process.env.REPLIT_DEV_DOMAIN] : [], port, strictPort: true, proxy: { "/api": apiTarget } },
 });
