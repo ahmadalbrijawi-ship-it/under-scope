@@ -1,0 +1,28 @@
+{
+  "name": "ghaith-platform",
+  "version": "0.0.0",
+  "license": "MIT",
+  "scripts": {
+    "dev:api": "node --env-file=.env scripts/run.mjs api:dev",
+    "dev:web": "node --env-file=.env scripts/run.mjs web:dev",
+    "build": "pnpm run typecheck && pnpm --filter @workspace/api-server build && pnpm --filter @workspace/ghaith-store build",
+    "start:api": "node --env-file=.env scripts/run.mjs api:start",
+    "preview:web": "node --env-file=.env scripts/run.mjs web:preview",
+    "db:push": "node --env-file=.env scripts/run.mjs db:push",
+    "typecheck:libs": "tsc --build",
+    "typecheck": "pnpm run typecheck:libs && pnpm -r --filter './artifacts/**' --if-present run typecheck",
+    "test": "pnpm --filter @workspace/api-server test && pnpm --filter @workspace/ghaith-store test",
+    "test:e2e:admin-mobile": "playwright test --config=playwright.config.ts tests/admin-mobile.spec.ts",
+    "test:e2e:delivery-schedule": "playwright test --config=playwright.config.ts tests/delivery-schedule.spec.ts"
+  },
+  "private": true,
+  "devDependencies": {
+    "@playwright/test": "^1.55.0",
+    "prettier": "^3.9.6",
+    "typescript": "~5.9.3"
+  },
+  "packageManager": "pnpm@10.26.1",
+  "engines": {
+    "node": ">=22.18.0"
+  }
+}

@@ -1,0 +1,6 @@
+[{
+  "origin": ["https://YOUR_DOMAIN", "http://localhost:5173"],
+  "method": ["PUT", "GET", "HEAD"],
+  "responseHeader": ["Content-Type"],
+  "maxAgeSeconds": 3600
+}]
