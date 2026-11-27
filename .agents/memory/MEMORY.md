@@ -1,1 +1,2 @@
 - [هوية أندر سكوب ونطاق الموقع](underscope-scope.md) — موقع شركة لا متجر؛ الطلبات الجديدة للخدمات، وشعارات الشركاء تُراجع بصريًا في البروفايل.
+- [Publish schema readiness](publish-schema-readiness.md) — a clean dev/prod diff is insufficient if ORM changes were never applied to development.

@@ -137,9 +137,17 @@ router.post("/service-requests", async (req, res) => {
     return;
   }
   try {
-    const result = await createServiceRequest(requestRepository, parsed.data, sendRequestNotification);
+    const result = await createServiceRequest(requestRepository, parsed.data, sendRequestNotification, (requestId, stage) => {
+      req.log.warn({ requestId, stage }, "Service request saved but email notification step failed");
+    });
     res.status(201).json({ id: result.id, notificationStatus: result.notificationSent ? "sent" : "failed" });
-  } catch {
+  } catch (error) {
+    // Do not log raw ORM errors: SQL parameters contain private form data.
+    const databaseError = error as { code?: unknown; cause?: { code?: unknown } } | null;
+    const code = databaseError?.cause?.code ?? databaseError?.code;
+    req.log.error({
+      databaseCode: typeof code === "string" && /^[0-9A-Z]{5}$/.test(code) ? code : "unknown",
+    }, "Service request insert failed");
     res.status(500).json({ error: "تعذر حفظ طلب الخدمة" });
   }
 });
@@ -207,7 +215,9 @@ router.post("/admin/service-requests/:id/notify", requireAdmin, async (req, res)
       res.status(404).json({ error: "الطلب غير موجود" });
       return;
     }
-    await deliverServiceRequestNotification(requestRepository, id, sendRequestNotification);
+    await deliverServiceRequestNotification(requestRepository, id, sendRequestNotification, (requestId, stage) => {
+      req.log.warn({ requestId, stage }, "Service request notification retry failed");
+    });
     const [updated] = await db.select().from(serviceRequestsTable)
       .where(eq(serviceRequestsTable.id, id)).limit(1);
     if (!updated) {

@@ -123,3 +123,55 @@ test("notification retry reports failure and marks the request failed", async ()
   assert.equal(updates.at(-1)?.error, "Notification delivery failed");
 });
 
+test("saved request succeeds even if every notification status write fails", async () => {
+  let inserts = 0;
+  let sends = 0;
+  const stages: string[] = [];
+  const repository: ServiceRequestRepository = {
+    async insert() { inserts += 1; return { id: 81 }; },
+    async updateStatus() { return null; },
+    async updateNotification() { throw new Error("database unavailable"); },
+  };
+  const result = await createServiceRequest(repository, validInput, async () => { sends += 1; }, (_id, stage) => stages.push(stage));
+  assert.deepEqual(result, { id: 81, notificationSent: false });
+  assert.equal(inserts, 1);
+  assert.equal(sends, 0);
+  assert.deepEqual(stages, ["prepare", "record_failed"]);
+});
+
+test("saved request succeeds when email fails and recording the failure also fails", async () => {
+  const stages: string[] = [];
+  const repository: ServiceRequestRepository = {
+    async insert() { return { id: 82 }; },
+    async updateStatus() { return null; },
+    async updateNotification(_id, status) {
+      if (status === "failed") throw new Error("database unavailable");
+    },
+  };
+  const result = await createServiceRequest(repository, validInput, async () => { throw new Error("provider rejected"); }, (_id, stage) => stages.push(stage));
+  assert.deepEqual(result, { id: 82, notificationSent: false });
+  assert.deepEqual(stages, ["send", "record_failed"]);
+});
+
+test("accepted email stays successful if storing sent status fails", async () => {
+  const repository: ServiceRequestRepository = {
+    async insert() { return { id: 83 }; },
+    async updateStatus() { return null; },
+    async updateNotification(_id, status) {
+      if (status === "sent") throw new Error("database unavailable");
+    },
+  };
+  const result = await createServiceRequest(repository, validInput, async () => {});
+  assert.deepEqual(result, { id: 83, notificationSent: true });
+});
+
+test("an actual insert failure still fails and never attempts notification", async () => {
+  let notificationAttempted = false;
+  const repository: ServiceRequestRepository = {
+    async insert() { throw new Error("insert failed"); },
+    async updateStatus() { return null; },
+    async updateNotification() { notificationAttempted = true; },
+  };
+  await assert.rejects(createServiceRequest(repository, validInput, async () => { notificationAttempted = true; }), /insert failed/);
+  assert.equal(notificationAttempted, false);
+});
