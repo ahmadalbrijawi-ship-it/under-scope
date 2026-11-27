@@ -1,0 +1,39 @@
+@import url("https://fonts.googleapis.com/css2?family=Noto+Kufi+Arabic:wght@400;500;600;700;800;900&display=swap");
+
+.ghaith-current {
+  --primary: 217 50% 22%;
+  --primary-foreground: 40 33% 98%;
+  --accent: 45 90% 50%;
+  --accent-foreground: 217 50% 22%;
+  --background: 40 33% 98%;
+  --border: 42 20% 88%;
+  --muted-foreground: 215 20% 45%;
+  --app-font-sans: "Noto Kufi Arabic", sans-serif;
+  font-family: var(--app-font-sans);
+}
+
+.ghaith-current .banner-ripple {
+  animation: banner-ripple 6s ease-in-out infinite;
+}
+
+.ghaith-current .banner-ripple-2 {
+  animation-delay: 1.5s;
+}
+
+@keyframes banner-ripple {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  50% {
+    transform: scale(1.08);
+    opacity: 0.5;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ghaith-current .banner-ripple {
+    animation: none;
+  }
+}

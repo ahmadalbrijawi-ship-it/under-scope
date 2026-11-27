@@ -12,6 +12,7 @@ import { downloadOrderInvoicePdf } from '@/lib/order-invoice-pdf';
 import { calculateInclusiveVat, INVOICE_TAX_LABELS } from '@workspace/invoice-tax';
 import { HomeBanner } from '@/components/home-banner';
 import { OrderItemsList } from '@/components/order-items-list';
+import { UnderScopeSite } from '@/components/underscope-site';
 import { ProductDetailPage } from '@/pages/product-detail';
 import { AdminOrderDetailPage } from '@/pages/admin-order-detail';
 import { AdminCustomerDetailPage } from '@/pages/admin-customer-detail';
@@ -1912,7 +1913,7 @@ function Router() {
       <Switch>
         <Route path="/admin" component={AdminPage} />
         <Route path="/admin/*" component={AdminPage} />
-        <Route component={StoreApp} />
+        <Route component={UnderScopeSite} />
       </Switch>
     </RoutedErrorBoundary>
   );

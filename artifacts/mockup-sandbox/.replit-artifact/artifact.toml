@@ -1,0 +1,19 @@
+kind = "design"
+previewPath = "/__mockup/"
+title = "معاينة هوية أندر سكوب"
+description = "معاينة مستقلة لتصميم الموقع التعريفي الجديد مع الاحتفاظ بواجهة غيث الحالية للمقارنة."
+version = "1.0.0"
+id = "artifacts/mockup-sandbox"
+router = "path"
+
+[[services]]
+name = "Component Preview Server"
+paths = [ "/__mockup/" ]
+localPort = 23636
+
+[services.development]
+run = "npm run dev"
+
+[services.env]
+PORT = "23636"
+BASE_PATH = "/__mockup/"
