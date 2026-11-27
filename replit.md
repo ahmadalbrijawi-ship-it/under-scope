@@ -1,11 +1,11 @@
-# Ghaith platform
+# Under Scope website
 
 ## Running on Replit
 - Keep the imported pnpm workspace, React/Vite frontend, Express API, and PostgreSQL stack.
 - Node.js 24 and pnpm 10.26.1 are installed.
 - Click Run to start the `Start application` workflow (`pnpm dev`).
 - The frontend listens on `0.0.0.0:5000` and proxies `/api` to the API on port 8080.
-- The storefront is `/`; the administration page is `/admin`; health is `/api/healthz`.
+- The corporate website is `/`; the administration page is `/admin`; health is `/api/healthz`.
 - Root commands accept Replit environment settings without requiring a local `.env`. An optional `.env` still works locally.
 
 ## Database and credentials
@@ -29,3 +29,9 @@
 - Existing unit tests: `pnpm test`
 - Browser tests require a separate test environment and admin credentials; they may modify data.
 - Vite was updated to 7.3.8 because the imported 7.3.7 package was blocked by the package security registry.
+
+## Production
+- Build with `pnpm build`; run with `pnpm start`. Express serves the built Vite website and `/api` together on `0.0.0.0`, using the platform's `PORT` or defaulting to 5000.
+- Configure `ADMIN_USERNAME`, `ADMIN_PASSWORD`, and `SESSION_SECRET` securely for production. The platform supplies `DATABASE_URL`.
+- The build and startup commands do not migrate, clear, copy, or reset any database. Review database changes in Publishing; never choose to overwrite production data for a routine publish.
+- Keep existing custom-domain settings. Do not infer that the company domain is connected merely because it appears in website content.

@@ -20,3 +20,9 @@ description: قرارات المالك حول هوية الموقع وأقسام
 **Why:** حدده عند سؤاله عن نطاق يملكه لإعداد مرسل تنبيهات الطلبات.
 
 **How to apply:** استخدمه عند إعداد توثيق نطاق الإرسال، ولا تعتبر ملكيته دليلًا على توثيقه في مزود البريد أو نشر الموقع عليه.
+
+The owner approved the current preview's visual identity and website design and asked to keep it while stabilizing publishing, without reverting or losing database data or custom-domain settings.
+
+**Why:** The owner explicitly confirmed the design and the preservation requirements.
+
+**How to apply:** Make deployment repairs without redesigning, resetting databases, overwriting content with defaults, or replacing existing domain settings.

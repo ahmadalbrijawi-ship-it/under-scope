@@ -4,6 +4,7 @@
   "license": "MIT",
   "scripts": {
     "dev": "node --env-file-if-exists=.env scripts/dev.mjs",
+    "start": "node --env-file-if-exists=.env scripts/start.mjs",
     "dev:api": "node --env-file-if-exists=.env scripts/run.mjs api:dev",
     "dev:web": "node --env-file-if-exists=.env scripts/run.mjs web:dev",
     "build": "pnpm run typecheck && pnpm --filter @workspace/api-server build && pnpm --filter @workspace/ghaith-store build",
