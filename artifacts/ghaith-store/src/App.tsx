@@ -11,9 +11,11 @@ import { downloadOrderInvoicePdf } from '@/lib/order-invoice-pdf';
 import { calculateInclusiveVat, INVOICE_TAX_LABELS } from '@workspace/invoice-tax';
 import { HomeBanner } from '@/components/home-banner';
 import { OrderItemsList } from '@/components/order-items-list';
-import { UnderScopeSite } from '@/components/underscope-site';
 import { ProductDetailPage } from '@/pages/product-detail';
 import { AdminCustomerDetailPage } from '@/pages/admin-customer-detail';
+import { UnderScopeAdmin } from '@/components/underscope-admin';
+import { UnderScopeSite } from '@/components/underscope-site';
+import type { ServiceRequestInput, ServiceRequestRecord, ServiceRequestSettings, UnderScopeContent } from '../../../lib/api-zod/src';
 
 declare global {
   interface Window {
@@ -197,6 +199,26 @@ function ProfessionalInvoiceModal({ order, onClose }: { order: CustomerOrder; on
 
 function scrollToSection(id: string) {
   document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function UnderScopePublicPage() {
+  const [content, setContent] = useState<UnderScopeContent | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [retry, setRetry] = useState(0);
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    api<UnderScopeContent>('/site-content')
+      .then((value) => { if (active) { setContent(value); setError(''); } })
+      .catch((cause) => { if (active) setError(cause instanceof Error ? cause.message : 'تعذر تحميل الموقع'); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [retry]);
+  const submit = async (input: ServiceRequestInput) => {
+    await api('/service-requests', { method: 'POST', body: JSON.stringify(input) });
+  };
+  return <UnderScopeSite content={content} loading={loading} error={error} onRetry={() => setRetry((value) => value + 1)} onSubmitRequest={submit} />;
 }
 
 function Logo({ inverse = false }: { inverse?: boolean }) {
@@ -1434,7 +1456,11 @@ function AdminLogin({ onSuccess }: { onSuccess: () => void }) {
 }
 
 function AdminDashboard({ onLogout }: { onLogout: () => void }) {
-  const [tab, setTab] = useState<'overview' | 'settings' | 'advertisements' | 'companies' | 'customers' | 'discount-codes'>('overview');
+  const [adminLocation] = useLocation();
+  const initialAdminTab = adminLocation.startsWith('/admin/service-requests')
+    ? 'service-requests'
+    : 'site-content';
+  const [tab, setTab] = useState<'overview' | 'settings' | 'advertisements' | 'companies' | 'customers' | 'discount-codes' | 'site-content' | 'service-requests'>(initialAdminTab);
   const [summary, setSummary] = useState<Summary | null>(null);
   const [adminCompanies, setAdminCompanies] = useState<Company[]>([]);
   const [adminDiscountCodes, setAdminDiscountCodes] = useState<DiscountCode[]>([]);
@@ -1448,6 +1474,11 @@ function AdminDashboard({ onLogout }: { onLogout: () => void }) {
   const [uploadingImage, setUploadingImage] = useState(false);
   const [adminWhatsappNumber, setAdminWhatsappNumber] = useState('0559187638');
   const [adminInstagramUrl, setAdminInstagramUrl] = useState('');
+  const [underScopeContent, setUnderScopeContent] = useState<UnderScopeContent | null>(null);
+  const [underScopeRequests, setUnderScopeRequests] = useState<ServiceRequestRecord[]>([]);
+  const [underScopeSettings, setUnderScopeSettings] = useState<ServiceRequestSettings | null>(null);
+  const [underScopeLoading, setUnderScopeLoading] = useState(false);
+  const [underScopeError, setUnderScopeError] = useState('');
 
   const load = async () => {
     try {
@@ -1473,6 +1504,56 @@ function AdminDashboard({ onLogout }: { onLogout: () => void }) {
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'تعذر تحميل بيانات المتجر');
     }
+  };
+
+  const loadUnderScope = async () => {
+    setUnderScopeLoading(true);
+    setUnderScopeError('');
+    try {
+      const [nextContent, nextRequests, nextSettings] = await Promise.all([
+        api<UnderScopeContent>('/admin/site-content'),
+        api<ServiceRequestRecord[]>('/admin/service-requests'),
+        api<ServiceRequestSettings>('/admin/service-request-settings'),
+      ]);
+      setUnderScopeContent(nextContent);
+      setUnderScopeRequests(nextRequests);
+      setUnderScopeSettings(nextSettings);
+    } catch (cause) {
+      setUnderScopeError(cause instanceof Error ? cause.message : 'تعذر تحميل محتوى أندر سكوب وطلبات الخدمات');
+    } finally {
+      setUnderScopeLoading(false);
+    }
+  };
+
+  const saveUnderScopeContent = async (value: UnderScopeContent) => {
+    const saved = await api<UnderScopeContent>('/admin/site-content', { method: 'PUT', body: JSON.stringify(value) });
+    setUnderScopeContent(saved);
+  };
+
+  const saveUnderScopeSettings = async (value: ServiceRequestSettings) => {
+    const saved = await api<ServiceRequestSettings>('/admin/service-request-settings', { method: 'PATCH', body: JSON.stringify(value) });
+    setUnderScopeSettings(saved);
+  };
+
+  const patchUnderScopeRequest = async (id: number, patch: Partial<Pick<ServiceRequestRecord, 'status'>>) => {
+    const updated = await api<ServiceRequestRecord>(`/admin/service-requests/${id}`, { method: 'PATCH', body: JSON.stringify(patch) });
+    setUnderScopeRequests((items) => items.map((item) => item.id === id ? updated : item));
+  };
+
+  const notifyUnderScopeRequest = async (id: number) => {
+    const updated = await api<ServiceRequestRecord>(`/admin/service-requests/${id}/notify`, { method: 'POST' });
+    setUnderScopeRequests((items) => items.map((item) => item.id === id ? updated : item));
+    if (updated.notificationStatus !== 'sent') throw new Error('حُفظ الطلب، لكن تعذر إرسال البريد. راجع عنوان المرسل الموثق وبريد الاستقبال ورابط الموقع.');
+  };
+
+  const uploadUnderScopeImage = async (file: File) => {
+    const { uploadURL, objectPath } = await api<{ uploadURL: string; objectPath: string }>('/storage/product-images/request-url', {
+      method: 'POST',
+      body: JSON.stringify({ contentType: file.type, size: file.size }),
+    });
+    const response = await fetch(uploadURL, { method: 'PUT', headers: { 'Content-Type': file.type }, body: file });
+    if (!response.ok) throw new Error('تعذر رفع الصورة');
+    return `/api/storage${objectPath}`;
   };
 
   const saveAdvertisement = async (event: FormEvent<HTMLFormElement>) => {
@@ -1501,7 +1582,9 @@ function AdminDashboard({ onLogout }: { onLogout: () => void }) {
     }
   };
 
-  useEffect(() => { void load(); }, []);
+  useEffect(() => {
+    if (tab === 'site-content' || tab === 'service-requests') void loadUnderScope();
+  }, [tab]);
 
   const saveDiscountCode = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -1594,9 +1677,32 @@ function AdminDashboard({ onLogout }: { onLogout: () => void }) {
     { id: 'companies' as const, label: 'الشركات', icon: Sparkles },
     { id: 'discount-codes' as const, label: 'أكواد الخصم', icon: Zap },
     { id: 'customers' as const, label: 'العملاء', icon: UsersRound },
+    { id: 'site-content' as const, label: 'محتوى الموقع العام', icon: Pencil },
+    { id: 'service-requests' as const, label: 'طلبات الخدمات', icon: ClipboardList },
   ];
   const analytics = summary?.analytics ?? EMPTY_ANALYTICS;
   const maxDailyTraffic = Math.max(...analytics.daily.map((day) => day.views), 1);
+
+  // The corporate site uses only its content manager and private service inbox.
+  // The imported store's administration remains dormant with its legacy routes.
+  if (tab === 'site-content' || tab === 'service-requests') return (
+    <div className="admin-shell min-h-[100dvh]" dir="rtl">
+      <header className="border-b border-[hsl(var(--border))] bg-[hsl(var(--card))] px-5 py-4">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4">
+          <a href="/" className="font-arabic text-xs font-bold">عرض موقع أندر سكوب</a>
+          <button type="button" onClick={() => void logout()} className="flex items-center gap-2 font-arabic text-xs"><LogOut className="h-4 w-4" />تسجيل الخروج</button>
+        </div>
+      </header>
+      <UnderScopeAdmin
+        initialTab={tab === 'service-requests' ? 'inbox' : 'content'}
+        content={underScopeContent} requests={underScopeRequests} settings={underScopeSettings}
+        contentLoading={underScopeLoading} inboxLoading={underScopeLoading} error={underScopeError}
+        onRefresh={() => void loadUnderScope()} onSaveContent={saveUnderScopeContent}
+        onPatchRequest={patchUnderScopeRequest} onSaveSettings={saveUnderScopeSettings}
+        onNotify={notifyUnderScopeRequest} onUploadImage={uploadUnderScopeImage}
+      />
+    </div>
+  );
 
   return (
     <div className="admin-shell min-h-[100dvh] w-full max-w-full overflow-x-hidden bg-[hsl(var(--background))]" dir="rtl">
@@ -1711,7 +1817,7 @@ function Router() {
       <Switch>
         <Route path="/admin" component={AdminPage} />
         <Route path="/admin/*" component={AdminPage} />
-        <Route component={UnderScopeSite} />
+        <Route component={UnderScopePublicPage} />
       </Switch>
     </RoutedErrorBoundary>
   );

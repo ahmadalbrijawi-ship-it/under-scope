@@ -14,6 +14,10 @@ router.post("/storage/product-images/request-url", requireAdmin, async (req: Req
     res.status(400).json({ error: "الصورة يجب أن تكون JPG أو PNG أو WebP وبحجم لا يتجاوز 5 ميجابايت" });
     return;
   }
+  if (!process.env.PRIVATE_OBJECT_DIR) {
+    res.status(503).json({ error: "رفع الملفات يحتاج إلى إعداد App Storage أولًا. يمكنك استخدام رابط صورة في محرر المحتوى حاليًا." });
+    return;
+  }
   try {
     res.json(await imageStorage.createUpload());
   } catch (error) {

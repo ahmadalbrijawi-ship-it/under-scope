@@ -57,6 +57,32 @@ export const appSettingsTable = pgTable("app_settings", {
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
 
+export const serviceRequestsTable = pgTable("service_requests", {
+  id: serial("id").primaryKey(),
+  companyName: text("company_name").notNull(),
+  tradeName: text("trade_name").notNull(),
+  unifiedNationalNumber: text("unified_national_number").notNull(),
+  commercialRegisterNumber: text("commercial_register_number").notNull(),
+  entityType: text("entity_type").notNull(),
+  businessActivity: text("business_activity").notNull(),
+  city: text("city").notNull(),
+  nationalAddress: text("national_address").notNull(),
+  employeeCount: integer("employee_count").notNull(),
+  email: text("email").notNull(),
+  phone: text("phone").notNull(),
+  requestedService: text("requested_service").notNull(),
+  serviceDetails: text("service_details").notNull().default(""),
+  website: text("website").notNull().default(""),
+  status: text("status").notNull().default("new"),
+  notificationStatus: text("notification_status").notNull().default("pending"),
+  notificationError: text("notification_error"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  index("service_requests_created_at_idx").on(table.createdAt),
+  index("service_requests_status_idx").on(table.status),
+]);
+
 export const analyticsEventsTable = pgTable("analytics_events", {
   id: serial("id").primaryKey(),
   event: text("event").notNull(),
