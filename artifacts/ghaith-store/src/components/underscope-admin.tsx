@@ -16,6 +16,7 @@ type Props = {
   onNotify: (id: number) => Promise<void>;
   onUploadImage: (file: File) => Promise<string>;
   initialTab?: Tab;
+  initialRequestId?: number | null;
 };
 
 type Tab = "content" | "inbox" | "settings";
@@ -145,17 +146,17 @@ function ContentNode({ value, path, onChange, onRemove, onMove, onUploadImage, r
   </div>;
 }
 
-export function UnderScopeAdmin({ content, requests, settings, contentLoading, inboxLoading, error, onRefresh, onSaveContent, onPatchRequest, onSaveSettings, onNotify, onUploadImage, initialTab = "content" }: Props) {
+export function UnderScopeAdmin({ content, requests, settings, contentLoading, inboxLoading, error, onRefresh, onSaveContent, onPatchRequest, onSaveSettings, onNotify, onUploadImage, initialTab = "content", initialRequestId = null }: Props) {
   const [tab,setTab] = useState<Tab>(initialTab);
   const [draft,setDraft] = useState<UnderScopeContent | null>(null);
   const [settingsDraft,setSettingsDraft] = useState<ServiceRequestSettings | null>(null);
   const [saving,setSaving] = useState(false);
   const [notice,setNotice] = useState("");
   const [filter,setFilter] = useState("all");
-  const [selected,setSelected] = useState<number | null>(null);
+  const [selected,setSelected] = useState<number | null>(initialRequestId);
   const currentDraft = draft ?? content;
   const visibleRequests = useMemo(()=>requests.filter((item)=>filter==="all"||item.status===filter),[requests,filter]);
-  const selectedRequest = visibleRequests.find((item)=>item.id===selected) ?? visibleRequests[0];
+  const selectedRequest = visibleRequests.find((item)=>item.id===selected) ?? (initialRequestId === null ? visibleRequests[0] : undefined);
   async function saveContent() {
     if (!currentDraft) return;
     const parsed = underScopeContentSchema.safeParse(currentDraft);
@@ -191,6 +192,7 @@ export function UnderScopeAdmin({ content, requests, settings, contentLoading, i
       </section>}
       {tab==="inbox"&&<section className="us-admin-pane"><div className="us-admin-inbox-head"><div><h2>صندوق طلبات الخدمة</h2><p>{requests.length} طلب محفوظ · البيانات متاحة للمستخدمين المخولين فقط</p></div><div className="us-admin-filters">{[["all","الكل"],["new","جديد"],["in_progress","قيد المتابعة"],["closed","مغلق"]].map(([value,label])=><button key={value} type="button" className={filter===value?"selected":""} onClick={()=>setFilter(value)}>{label}</button>)}</div></div>
         {inboxLoading?<div className="us-admin-loading"><span/><span/><span/></div>:visibleRequests.length===0?<div className="us-admin-empty"><Inbox /><b>لا توجد طلبات في هذا العرض</b><p>ستظهر هنا الطلبات الجديدة المرسلة من نموذج الخدمات.</p></div>:<div className="us-inbox-layout"><div className="us-request-list">{visibleRequests.map((request)=><button key={request.id} type="button" className={`us-request-row ${selectedRequest?.id===request.id?"selected":""}`} onClick={()=>setSelected(request.id)}><span className={`us-status-dot ${request.status}`} /><span className="us-request-row-copy"><b>{request.companyName||request.contactName||"استفسار جديد"}</b><small>{request.requestedService}</small></span><time>{new Date(request.createdAt).toLocaleDateString("ar-SA")}</time></button>)}</div>
+          {initialRequestId !== null && !selectedRequest && <div className="us-admin-empty"><Inbox /><b>تعذر العثور على الطلب #{initialRequestId}</b><p>قد يكون الطلب غير موجود أو لم يعد متاحًا.</p></div>}
           {selectedRequest&&<article className="us-request-detail"><div className="us-request-detail-top"><div><span className="us-admin-eyebrow">طلب #{selectedRequest.id}</span><h3>{selectedRequest.contactName||selectedRequest.companyName||"استفسار جديد"}</h3><p>{selectedRequest.companyName||selectedRequest.requestedService}</p></div><select value={selectedRequest.status} aria-label="حالة الطلب" onChange={(event)=>void onPatchRequest(selectedRequest.id,{status:event.target.value as ServiceRequestRecord["status"]}).catch((cause)=>setNotice(`تعذر تحديث حالة الطلب: ${cause instanceof Error?cause.message:"حاول مجددًا."}`))}><option value="new">جديد</option><option value="in_progress">قيد المتابعة</option><option value="closed">مغلق</option></select></div>
             <div className="us-request-details-grid">{[
               ["وسيلة التواصل",selectedRequest.preferredContact==="email"?"البريد الإلكتروني":selectedRequest.preferredContact==="phone"?"الهاتف":""],

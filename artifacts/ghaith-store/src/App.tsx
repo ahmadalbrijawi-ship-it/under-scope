@@ -1457,6 +1457,10 @@ function AdminLogin({ onSuccess }: { onSuccess: () => void }) {
 
 function AdminDashboard({ onLogout }: { onLogout: () => void }) {
   const [adminLocation] = useLocation();
+  const requestedServiceRequestId = Number(new URLSearchParams(window.location.search).get('request'));
+  const initialRequestId = Number.isSafeInteger(requestedServiceRequestId) && requestedServiceRequestId > 0
+    ? requestedServiceRequestId
+    : null;
   const initialAdminTab = adminLocation.startsWith('/admin/service-requests')
     ? 'service-requests'
     : 'site-content';
@@ -1695,6 +1699,7 @@ function AdminDashboard({ onLogout }: { onLogout: () => void }) {
       </header>
       <UnderScopeAdmin
         initialTab={tab === 'service-requests' ? 'inbox' : 'content'}
+        initialRequestId={initialRequestId}
         content={underScopeContent} requests={underScopeRequests} settings={underScopeSettings}
         contentLoading={underScopeLoading} inboxLoading={underScopeLoading} error={underScopeError}
         onRefresh={() => void loadUnderScope()} onSaveContent={saveUnderScopeContent}

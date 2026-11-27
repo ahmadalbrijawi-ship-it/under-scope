@@ -9,6 +9,7 @@ import {
 import {
   createServiceRequest,
   deliverServiceRequestNotification,
+  createServiceRequestNotification,
   updateServiceRequestStatus,
   type ServiceRequestRepository,
 } from "./underscope-service.ts";
@@ -17,6 +18,16 @@ import type { ServiceRequestInput } from "../../../lib/api-zod/src/underscope.ts
 const validInput: ServiceRequestInput = {
   contactName: "مسؤول المشروع",
   companyName: "شركة تجريبية",
+  tradeName: "الاسم التجاري التجريبي",
+  unifiedNationalNumber: "7000000000",
+  commercialRegisterNumber: "1010101010",
+  entityType: "شركة ذات مسؤولية محدودة",
+  businessActivity: "إدارة المشاريع",
+  city: "الخبر",
+  nationalAddress: "عنوان وطني تجريبي",
+  employeeCount: 12,
+  email: "contact@example.com",
+  phone: "+966 55 123 4567",
   preferredContact: "email",
   contactValue: "contact@example.com",
   requestedService: "إدارة سلاسل الإمداد",
@@ -27,10 +38,8 @@ const validInput: ServiceRequestInput = {
 test("validates Under Scope site content and service request submissions", () => {
   assert.equal(underScopeContentSchema.safeParse(DEFAULT_UNDERSCOPE_CONTENT).success, true);
   assert.equal(serviceRequestInputSchema.safeParse(validInput).success, true);
-  assert.equal(serviceRequestInputSchema.safeParse({
-    contactName: "مسؤول المشروع", preferredContact: "phone", contactValue: "+966 55 123 4567",
-    requestedService: "إدارة الفعاليات", serviceDetails: "تنظيم فعالية مؤسسية",
-  }).success, true);
+  assert.equal(serviceRequestInputSchema.safeParse({ ...validInput, preferredContact: "phone", contactValue: "+966 55 123 4567" }).success, true);
+  assert.equal(serviceRequestInputSchema.safeParse({ ...validInput, unifiedNationalNumber: undefined }).success, false);
   assert.equal(serviceRequestInputSchema.safeParse({ ...validInput, contactName: " " }).success, false);
   assert.equal(serviceRequestInputSchema.safeParse({ ...validInput, contactValue: "not-an-email" }).success, false);
   assert.equal(serviceRequestInputSchema.safeParse({ ...validInput, preferredContact: "fax" }).success, false);
@@ -38,6 +47,14 @@ test("validates Under Scope site content and service request submissions", () =>
   assert.equal(serviceRequestInputSchema.safeParse({ ...validInput, requestedService: "خدمة أخرى", serviceDetails: "" }).success, false);
   assert.equal(serviceRequestStatusSchema.safeParse("in_progress").success, true);
   assert.equal(serviceRequestStatusSchema.safeParse("deleted").success, false);
+});
+
+test("notification email contains only the request number and protected detail link", () => {
+  const notification = createServiceRequestNotification(42, "https://underscope.sa");
+  assert.equal(notification.adminUrl, "https://underscope.sa/admin/service-requests?request=42");
+  assert.match(notification.text, /#42/);
+  assert.match(notification.text, /request=42/);
+  assert.doesNotMatch(notification.text, /7000000000|1010101010|عنوان وطني تجريبي|contact@example\.com/);
 });
 
 test("inserts a request and records notification failure without leaking provider errors", async () => {

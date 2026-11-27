@@ -257,7 +257,7 @@ const englishText: Record<string, string> = {
   "رقم السجل التجاري": "Commercial registration number", "نوع المنشأة": "Organization type", "النشاط التجاري": "Business activity",
   "المدينة": "City", "عدد الموظفين": "Number of employees", "العنوان الوطني": "National address",
   "البريد الإلكتروني": "Email address", "رقم التواصل": "Contact number", "الخدمة المطلوبة": "Requested service",
-  "اسمك": "Your name", "اسم المنشأة (اختياري)": "Organization name (optional)", "وسيلة التواصل المفضلة": "Preferred contact method",
+  "اسمك": "Contact person", "اسم المنشأة (اختياري)": "Organization name (optional)", "وسيلة التواصل المفضلة": "Preferred contact method",
   "اختر وسيلة التواصل": "Choose a contact method", "البريد الإلكتروني للتواصل": "Contact email", "رقم التواصل المفضل": "Preferred contact number",
   "نبذة عن المشروع": "Project description", "الهاتف": "Phone",
   "حدّثنا عن مشروعك": "Tell us about your project",
@@ -310,7 +310,6 @@ function Field({ label, name, type = "text", required = true, wide = false, opti
 function ServiceRequestForm({ content, onSubmit, language }: { content: UnderScopeContent; onSubmit: (input: ServiceRequestInput) => Promise<void>; language: Language }) {
   const text = (value: string) => localizeText(value, language);
   const [busy, setBusy] = useState(false);
-  const [preferredContact, setPreferredContact] = useState<"email" | "phone">("email");
   const [feedback, setFeedback] = useState<{ kind: "success" | "error"; message: string } | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -331,7 +330,6 @@ function ServiceRequestForm({ content, onSubmit, language }: { content: UnderSco
     try {
       await onSubmit(parsed.data);
       form.reset();
-      setPreferredContact("email");
       setFeedback({ kind: "success", message: text("وصل طلبك بنجاح. سيتواصل معك فريق أندر سكوب لمتابعة التفاصيل.") });
     } catch (cause) {
       setFeedback({ kind: "error", message: language === "en" ? "We couldn’t send your request. Please try again." : cause instanceof Error ? cause.message : "تعذر إرسال الطلب الآن. حاول مرة أخرى." });
@@ -340,18 +338,19 @@ function ServiceRequestForm({ content, onSubmit, language }: { content: UnderSco
   return <form className="us-request-form" onSubmit={(event) => void submit(event)} noValidate>
     <div className="us-form-grid">
       <Field language={language} name="contactName" label="اسمك" maxLength={160} error={fieldErrors.contactName} />
-      <Field language={language} name="companyName" label="اسم المنشأة (اختياري)" required={false} maxLength={160} error={fieldErrors.companyName} />
+      <Field language={language} name="companyName" label="اسم المنشأة" maxLength={160} error={fieldErrors.companyName} />
+      <Field language={language} name="tradeName" label="الاسم التجاري" maxLength={160} error={fieldErrors.tradeName} />
+      <Field language={language} name="unifiedNationalNumber" label="الرقم الوطني الموحد" maxLength={10} inputMode="numeric" error={fieldErrors.unifiedNationalNumber} />
+      <Field language={language} name="commercialRegisterNumber" label="رقم السجل التجاري" maxLength={20} inputMode="numeric" error={fieldErrors.commercialRegisterNumber} />
+      <Field language={language} name="entityType" label="نوع المنشأة" maxLength={100} placeholder={language === "en" ? "Example: company or establishment" : "مثال: شركة أو مؤسسة"} error={fieldErrors.entityType} />
+      <Field language={language} name="businessActivity" label="النشاط التجاري" maxLength={240} error={fieldErrors.businessActivity} />
+      <Field language={language} name="city" label="المدينة" maxLength={100} error={fieldErrors.city} />
+      <Field language={language} name="nationalAddress" label="العنوان الوطني" maxLength={300} error={fieldErrors.nationalAddress} />
+      <Field language={language} name="employeeCount" label="عدد الموظفين" type="number" min={0} max={100000} inputMode="numeric" error={fieldErrors.employeeCount} />
+      <Field language={language} name="email" label="البريد الإلكتروني" type="email" maxLength={254} inputMode="email" error={fieldErrors.email} />
+      <Field language={language} name="phone" label="رقم التواصل" type="tel" maxLength={30} inputMode="tel" error={fieldErrors.phone} />
       <Field language={language} name="requestedService" label="الخدمة المطلوبة" options={content.serviceRequest.serviceOptions} wide error={fieldErrors.requestedService} />
       <Field language={language} name="serviceDetails" label="نبذة عن المشروع" type="textarea" maxLength={1200} wide placeholder={language === "en" ? "Tell us what you need help with." : "عرّفنا باحتياج المشروع وأي تفاصيل تساعدنا على فهمه."} error={fieldErrors.serviceDetails} />
-      <div className="us-field">
-        <label htmlFor="us-request-preferredContact">{text("وسيلة التواصل المفضلة")}<span aria-hidden="true"> *</span></label>
-        <select id="us-request-preferredContact" name="preferredContact" value={preferredContact} onChange={(event) => setPreferredContact(event.target.value as "email" | "phone")} aria-invalid={!!fieldErrors.preferredContact} aria-describedby={fieldErrors.preferredContact ? "us-request-preferredContact-error" : undefined}>
-          <option value="email">{text("البريد الإلكتروني")}</option>
-          <option value="phone">{text("الهاتف")}</option>
-        </select>
-        {fieldErrors.preferredContact && <span className="us-field-error" id="us-request-preferredContact-error">{fieldErrors.preferredContact}</span>}
-      </div>
-      <Field language={language} name="contactValue" label={preferredContact === "email" ? "البريد الإلكتروني للتواصل" : "رقم التواصل المفضل"} type={preferredContact === "email" ? "email" : "tel"} maxLength={254} inputMode={preferredContact === "email" ? "email" : "tel"} placeholder={preferredContact === "email" ? "name@company.sa" : (language === "en" ? "+966 or local number" : "+966 أو رقم محلي")} error={fieldErrors.contactValue} />
       <div className="us-field wide" aria-hidden="true" style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clipPath: "inset(50%)" }}>
         <label htmlFor="us-website">Website</label><input id="us-website" name="website" tabIndex={-1} autoComplete="off" />
       </div>

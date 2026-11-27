@@ -16,6 +16,7 @@ import {
   createServiceRequest,
   deliverServiceRequestNotification,
   updateServiceRequestStatus,
+  createServiceRequestNotification,
   type ServiceRequestRepository,
 } from "../underscope-service.ts";
 
@@ -81,8 +82,7 @@ async function sendRequestNotification(id: number) {
   if (!settings.notificationEmail || !settings.fromEmail) throw new Error("Notification email settings are incomplete");
   const baseUrl = settings.siteUrl;
   if (!baseUrl) throw new Error("Admin site URL is not configured");
-  const adminUrl = new URL("/admin/service-requests", baseUrl).toString();
-  const text = `طلب خدمة جديد #${id}\nافتح صندوق الطلبات الخاص بعد تسجيل الدخول: ${adminUrl}`;
+  const notification = createServiceRequestNotification(id, baseUrl);
   const connectors = new ReplitConnectors();
   const response = await connectors.proxy("resend", "/emails", {
     method: "POST",
@@ -91,7 +91,7 @@ async function sendRequestNotification(id: number) {
       from: settings.fromEmail,
       to: [settings.notificationEmail],
       subject: `طلب خدمة جديد من أندر سكوب #${id}`,
-      text,
+      text: notification.text,
     }),
   });
   if (!response.ok) throw new Error("Notification delivery failed");

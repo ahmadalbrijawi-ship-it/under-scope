@@ -160,27 +160,27 @@ export type UnderScopeContent = z.infer<typeof underScopeContentSchema>;
 
 export const serviceRequestInputSchema = z.object({
   contactName: z.string().trim().min(2).max(160),
-  companyName: z.string().trim().max(160).optional(),
-  tradeName: z.string().trim().max(160).optional(),
-  unifiedNationalNumber: z.string().trim().regex(/^\d{10}$/, "أدخل الرقم الوطني الموحد المكوّن من 10 أرقام").optional(),
-  commercialRegisterNumber: z.string().trim().regex(/^\d{5,20}$/, "أدخل رقم سجل تجاري صحيحًا").optional(),
-  entityType: z.string().trim().max(100).optional(),
-  businessActivity: z.string().trim().max(240).optional(),
-  city: z.string().trim().max(100).optional(),
-  nationalAddress: z.string().trim().max(300).optional(),
+  companyName: z.string().trim().min(2).max(160),
+  tradeName: z.string().trim().min(2).max(160),
+  unifiedNationalNumber: z.string().trim().regex(/^\d{10}$/, "أدخل الرقم الوطني الموحد المكوّن من 10 أرقام"),
+  commercialRegisterNumber: z.string().trim().regex(/^\d{5,20}$/, "أدخل رقم سجل تجاري صحيحًا"),
+  entityType: z.string().trim().min(2).max(100),
+  businessActivity: z.string().trim().min(2).max(240),
+  city: z.string().trim().min(2).max(100),
+  nationalAddress: z.string().trim().min(5).max(300),
   employeeCount: z.preprocess(
     (value) => typeof value === "string" && value.trim() === "" ? undefined : value,
-    z.coerce.number().int().min(0).max(100000).optional(),
-  ).optional(),
-  email: z.string().trim().email().max(254).optional(),
+    z.coerce.number().int().min(0).max(100000),
+  ),
+  email: z.string().trim().email().max(254),
   phone: z.string().trim()
     .regex(/^\+?[\d\s().-]+$/, "أدخل رقم تواصل صحيحًا")
     .refine((value) => {
       const digits = value.replace(/\D/g, "").length;
       return digits >= 7 && digits <= 15;
-    }, "أدخل رقم تواصل من 7 إلى 15 رقمًا").optional(),
-  preferredContact: z.enum(["email", "phone"]),
-  contactValue: z.string().trim().min(3).max(254),
+    }, "أدخل رقم تواصل من 7 إلى 15 رقمًا"),
+  preferredContact: z.enum(["email", "phone"]).optional(),
+  contactValue: z.string().trim().min(3).max(254).optional(),
   requestedService: z.string().trim().min(2).max(160),
   serviceDetails: z.string().trim().min(2).max(1200),
   website: z.string().max(200).optional().default(""),
@@ -188,10 +188,10 @@ export const serviceRequestInputSchema = z.object({
   if (input.companyName && input.companyName.length < 2) {
     context.addIssue({ code: "custom", path: ["companyName"], message: "أدخل اسم المنشأة بشكل صحيح" });
   }
-  if (input.preferredContact === "email" && !z.string().email().safeParse(input.contactValue).success) {
+  if (input.preferredContact === "email" && input.contactValue && !z.string().email().safeParse(input.contactValue).success) {
     context.addIssue({ code: "custom", path: ["contactValue"], message: "أدخل بريدًا إلكترونيًا صحيحًا" });
   }
-  if (input.preferredContact === "phone") {
+  if (input.preferredContact === "phone" && input.contactValue) {
     const phone = input.contactValue;
     const digits = phone.replace(/\D/g, "").length;
     if (!/^\+?[\d\s().-]+$/.test(phone) || digits < 7 || digits > 15) {

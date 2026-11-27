@@ -21,7 +21,16 @@ test("public site shows the approved profile, partners, WhatsApp and short proje
   const fields = {
     contactName: "مسؤول اختبار آلي",
     companyName: "منشأة اختبار آلي أندر سكوب",
-    contactValue: "underscope-test@example.com",
+    tradeName: "الاسم التجاري للاختبار",
+    unifiedNationalNumber: "7000000000",
+    commercialRegisterNumber: "1010101010",
+    entityType: "مؤسسة",
+    businessActivity: "إدارة مشاريع",
+    city: "الخبر",
+    nationalAddress: "عنوان وطني للاختبار",
+    employeeCount: "12",
+    email: "underscope-test@example.com",
+    phone: "+966551234567",
     serviceDetails: "استفسار اختبار مؤقت للتحقق من إرسال النموذج.",
   };
   for (const [name, value] of Object.entries(fields)) await page.locator(`[name="${name}"]`).fill(value);
@@ -38,11 +47,19 @@ test("public site shows the approved profile, partners, WhatsApp and short proje
   expect(submittedData).toMatchObject({
     contactName: fields.contactName,
     companyName: fields.companyName,
-    contactValue: fields.contactValue,
-    preferredContact: "email",
+    tradeName: fields.tradeName,
+    unifiedNationalNumber: fields.unifiedNationalNumber,
+    commercialRegisterNumber: fields.commercialRegisterNumber,
+    entityType: fields.entityType,
+    businessActivity: fields.businessActivity,
+    city: fields.city,
+    nationalAddress: fields.nationalAddress,
+    employeeCount: 12,
+    email: fields.email,
+    phone: fields.phone,
     requestedService: "الإدارة المالية",
   });
-  expect(submittedData).not.toHaveProperty("unifiedNationalNumber");
+  expect(submittedData).not.toHaveProperty("preferredContact");
   await expect(page.getByRole("status")).toContainText("وصل طلبك بنجاح");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
@@ -90,7 +107,7 @@ test("content editor, private inbox and notification settings work with authenti
   await expect(page.getByRole("status")).toContainText("تم حفظ محتوى الموقع");
   await page.reload();
   await expect(page.locator('input[value="7055587683"]')).toHaveCount(1);
-  await page.getByRole("button", { name: "طلبات الخدمة" }).click();
+  await page.goto("/admin/service-requests?request=910001");
   await expect(page.getByRole("heading", { name: "مسؤول اختبار الإدارة" })).toBeVisible();
   await page.getByRole("combobox", { name: "حالة الطلب" }).selectOption("in_progress");
   await expect(page.getByRole("combobox", { name: "حالة الطلب" })).toHaveValue("in_progress");

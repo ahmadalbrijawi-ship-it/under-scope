@@ -6,6 +6,20 @@ export type ServiceRequestRepository = {
   updateNotification(id: number, status: "pending" | "sent" | "failed", error: string | null): Promise<void>;
 };
 
+export function createServiceRequestAdminUrl(baseUrl: string, id: number) {
+  const url = new URL("/admin/service-requests", baseUrl);
+  url.searchParams.set("request", String(id));
+  return url.toString();
+}
+
+export function createServiceRequestNotification(id: number, baseUrl: string) {
+  const adminUrl = createServiceRequestAdminUrl(baseUrl, id);
+  return {
+    adminUrl,
+    text: `طلب خدمة جديد #${id}\nافتح تفاصيل الطلب بعد تسجيل الدخول: ${adminUrl}`,
+  };
+}
+
 export async function updateServiceRequestStatus(
   repository: ServiceRequestRepository,
   id: number,
