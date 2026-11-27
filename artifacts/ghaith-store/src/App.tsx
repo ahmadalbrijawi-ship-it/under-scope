@@ -13,7 +13,6 @@ import { HomeBanner } from '@/components/home-banner';
 import { OrderItemsList } from '@/components/order-items-list';
 import { UnderScopeSite } from '@/components/underscope-site';
 import { ProductDetailPage } from '@/pages/product-detail';
-import { AdminOrderDetailPage } from '@/pages/admin-order-detail';
 import { AdminCustomerDetailPage } from '@/pages/admin-customer-detail';
 
 declare global {
@@ -1395,21 +1394,6 @@ function StoreApp() {
   );
 }
 
-const emptyAdminProduct: Omit<Product, 'id'> = {
-  name: '',
-  detail: '',
-  price: 0,
-  deliveryFee: 0,
-  category: 'عبوات المياه',
-  catalog: 'regular',
-  visual: 'bottle',
-  badge: '',
-  imageUrl: '',
-  isActive: true,
-  companyId: null,
-  minimumQuantity: 1,
-};
-
 function AdminLogin({ onSuccess }: { onSuccess: () => void }) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -1450,15 +1434,12 @@ function AdminLogin({ onSuccess }: { onSuccess: () => void }) {
 }
 
 function AdminDashboard({ onLogout }: { onLogout: () => void }) {
-  const [tab, setTab] = useState<'overview' | 'settings' | 'advertisements' | 'companies' | 'products' | 'wholesale-products' | 'orders' | 'customers' | 'discount-codes'>('overview');
+  const [tab, setTab] = useState<'overview' | 'settings' | 'advertisements' | 'companies' | 'customers' | 'discount-codes'>('overview');
   const [summary, setSummary] = useState<Summary | null>(null);
-  const [adminProducts, setAdminProducts] = useState<Product[]>([]);
   const [adminCompanies, setAdminCompanies] = useState<Company[]>([]);
   const [adminDiscountCodes, setAdminDiscountCodes] = useState<DiscountCode[]>([]);
   const [adminAdvertisements, setAdminAdvertisements] = useState<Advertisement[]>([]);
-  const [orders, setOrders] = useState<Order[]>([]);
   const [adminCustomers, setAdminCustomers] = useState<AdminCustomer[]>([]);
-  const [editing, setEditing] = useState<(Omit<Product, 'id'> & { id?: Product['id'] }) | null>(null);
   const [editingCompany, setEditingCompany] = useState<(Omit<Company, 'id'> & { id?: Company['id'] }) | null>(null);
   const [editingDiscountCode, setEditingDiscountCode] = useState<(Omit<DiscountCode, 'id'> & { id?: DiscountCode['id'] }) | null>(null);
   const [editingAdvertisement, setEditingAdvertisement] = useState<(Omit<Advertisement, 'id'> & { id?: Advertisement['id'] }) | null>(null);
@@ -1467,43 +1448,28 @@ function AdminDashboard({ onLogout }: { onLogout: () => void }) {
   const [uploadingImage, setUploadingImage] = useState(false);
   const [adminWhatsappNumber, setAdminWhatsappNumber] = useState('0559187638');
   const [adminInstagramUrl, setAdminInstagramUrl] = useState('');
-  const [retryingInvoiceId, setRetryingInvoiceId] = useState<number | null>(null);
-  const [adminNotificationEmail, setAdminNotificationEmail] = useState('');
-  const [invoiceRetryFeedback, setInvoiceRetryFeedback] = useState<{ orderId: number; state: 'success' | 'failed'; message: string } | null>(null);
-  const [expandedAdminOrderId, setExpandedAdminOrderId] = useState<number | null>(null);
 
   const load = async () => {
     try {
       setError('');
-      const [nextSummary, nextProducts, nextOrders, nextCustomers, nextCompanies, nextDiscountCodes, nextAdvertisements, contactSettings] = await Promise.all([
+      const [nextSummary, nextCustomers, nextCompanies, nextDiscountCodes, nextAdvertisements, contactSettings] = await Promise.all([
         api<Summary>('/admin/summary'),
-        api<Product[]>('/admin/products'),
-        api<Order[]>('/admin/orders'),
         api<AdminCustomer[]>('/admin/customers'),
         api<Company[]>('/admin/companies'),
         api<DiscountCode[]>('/admin/discount-codes').catch(() => []), // gracefully degrade if missing
         api<Advertisement[]>('/admin/advertisements'),
-        api<{ whatsappNumber: string; instagramUrl: string; orderNotificationEmail?: string }>('/admin/contact-settings'),
+        api<{ whatsappNumber: string; instagramUrl: string }>('/admin/contact-settings'),
       ]);
       setSummary({
         ...nextSummary,
-        invoiceDeliveryFailures: nextSummary.invoiceDeliveryFailures ?? [],
-        paymentMethodCounts: nextSummary.paymentMethodCounts ?? [],
-        paymentCounts: nextSummary.paymentCounts ?? [],
-        dailySales: nextSummary.dailySales ?? [],
-        topProducts: nextSummary.topProducts ?? [],
-        recentOrders: nextSummary.recentOrders ?? [],
         analytics: nextSummary.analytics ?? EMPTY_ANALYTICS,
       });
-      setAdminProducts(nextProducts);
-      setOrders(nextOrders);
       setAdminCustomers(nextCustomers);
       setAdminCompanies(nextCompanies);
       setAdminDiscountCodes(nextDiscountCodes);
       setAdminAdvertisements(nextAdvertisements);
       setAdminWhatsappNumber(contactSettings.whatsappNumber);
       setAdminInstagramUrl(contactSettings.instagramUrl);
-      setAdminNotificationEmail(contactSettings.orderNotificationEmail ?? '');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'تعذر تحميل بيانات المتجر');
     }
@@ -1537,22 +1503,6 @@ function AdminDashboard({ onLogout }: { onLogout: () => void }) {
 
   useEffect(() => { void load(); }, []);
 
-  const saveProduct = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (!editing) return;
-    setSaving(true);
-    try {
-      const { id, ...payload } = editing;
-      await api(id ? `/admin/products/${id}` : '/admin/products', { method: id ? 'PATCH' : 'POST', body: JSON.stringify({ ...payload, isActive: payload.isActive ? 1 : 0 }) });
-      setEditing(null);
-      await load();
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'تعذر حفظ المنتج');
-    } finally {
-      setSaving(false);
-    }
-  };
-
   const saveDiscountCode = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!editingDiscountCode) return;
@@ -1576,16 +1526,6 @@ function AdminDashboard({ onLogout }: { onLogout: () => void }) {
       await load();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'تعذر حذف كود الخصم');
-    }
-  };
-
-  const deleteProduct = async (id: Product['id']) => {
-    if (!window.confirm('هل تريد حذف هذا المنتج؟')) return;
-    try {
-      await api(`/admin/products/${id}`, { method: 'DELETE' });
-      await load();
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'تعذر حذف المنتج');
     }
   };
 
@@ -1618,7 +1558,7 @@ function AdminDashboard({ onLogout }: { onLogout: () => void }) {
     }
   };
 
-  const uploadImage = async (file: File, type: 'product' | 'company' | 'advertisement') => {
+  const uploadImage = async (file: File, type: 'company' | 'advertisement') => {
     if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024) {
       setError('اختر صورة JPG أو PNG أو WebP بحجم لا يتجاوز 5 ميجابايت');
       return;
@@ -1630,9 +1570,7 @@ function AdminDashboard({ onLogout }: { onLogout: () => void }) {
       const response = await fetch(uploadURL, { method: 'PUT', headers: { 'Content-Type': file.type }, body: file });
       if (!response.ok) throw new Error('تعذر رفع الصورة');
 
-      if (type === 'product' && editing) {
-        setEditing({ ...editing, imageUrl: `/api/storage${objectPath}` });
-      } else if (type === 'company' && editingCompany) {
+      if (type === 'company' && editingCompany) {
         setEditingCompany({ ...editingCompany, logoUrl: `/api/storage${objectPath}` });
       } else if (type === 'advertisement' && editingAdvertisement) {
         setEditingAdvertisement({ ...editingAdvertisement, imageUrl: `/api/storage${objectPath}` });
@@ -1641,47 +1579,6 @@ function AdminDashboard({ onLogout }: { onLogout: () => void }) {
       setError(cause instanceof Error ? cause.message : 'تعذر رفع الصورة');
     } finally {
       setUploadingImage(false);
-    }
-  };
-
-  const updateOrder = async (id: number, status: string) => {
-    try {
-      await api(`/admin/orders/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) });
-      await load();
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'تعذر تحديث حالة الطلب');
-    }
-  };
-
-  const retryInvoiceDelivery = async (orderId: number) => {
-    setRetryingInvoiceId(orderId);
-    setInvoiceRetryFeedback(null);
-    try {
-      const result = await api<
-        { status: 'sent'; message: string }
-        | { status: 'failed'; message: string; failure: Summary['invoiceDeliveryFailures'][number] }
-      >(`/admin/orders/${orderId}/invoice/retry`, { method: 'POST' });
-      if (result.status === 'sent') {
-        setSummary((current) => current ? {
-          ...current,
-          invoiceDeliveryFailures: current.invoiceDeliveryFailures.filter((failure) => failure.id !== orderId),
-        } : current);
-        setInvoiceRetryFeedback({ orderId, state: 'success', message: result.message });
-      } else {
-        setSummary((current) => current ? {
-          ...current,
-          invoiceDeliveryFailures: current.invoiceDeliveryFailures.map((failure) => failure.id === orderId ? result.failure : failure),
-        } : current);
-        setInvoiceRetryFeedback({ orderId, state: 'failed', message: result.message });
-      }
-    } catch (cause) {
-      setInvoiceRetryFeedback({
-        orderId,
-        state: 'failed',
-        message: cause instanceof Error ? cause.message : 'تعذر إعادة إرسال الفاتورة',
-      });
-    } finally {
-      setRetryingInvoiceId(null);
     }
   };
 
@@ -1695,16 +1592,11 @@ function AdminDashboard({ onLogout }: { onLogout: () => void }) {
     { id: 'settings' as const, label: 'إعدادات التواصل', icon: WhatsAppIcon },
     { id: 'advertisements' as const, label: 'الإعلانات', icon: Megaphone },
     { id: 'companies' as const, label: 'الشركات', icon: Sparkles },
-    { id: 'products' as const, label: 'المنتجات', icon: BarChart3 },
-    { id: 'wholesale-products' as const, label: 'سوق الجملة', icon: PackageCheck },
     { id: 'discount-codes' as const, label: 'أكواد الخصم', icon: Zap },
-    { id: 'orders' as const, label: 'الطلبات', icon: ClipboardList },
     { id: 'customers' as const, label: 'العملاء', icon: UsersRound },
   ];
-  const maxDailyRevenue = Math.max(...(summary?.dailySales.map((day) => day.revenue) ?? []), 1);
   const analytics = summary?.analytics ?? EMPTY_ANALYTICS;
   const maxDailyTraffic = Math.max(...analytics.daily.map((day) => day.views), 1);
-  const orderStatuses = summary?.statusCounts ?? [];
 
   return (
     <div className="admin-shell min-h-[100dvh] w-full max-w-full overflow-x-hidden bg-[hsl(var(--background))]" dir="rtl">
@@ -1720,21 +1612,8 @@ function AdminDashboard({ onLogout }: { onLogout: () => void }) {
           <div className="mb-7"><p className="font-arabic text-xs font-bold text-[hsl(var(--muted-foreground))]">مرحباً بك</p><h2 className="mt-2 font-arabic text-2xl font-extrabold text-[hsl(var(--primary))]">{navigation.find((item) => item.id === tab)?.label}</h2></div>
           {error && <p className="mb-5 rounded-xl bg-red-50 px-4 py-3 font-arabic text-xs text-red-700" role="alert">{error}</p>}
            {tab === 'overview' && <div className="space-y-6">
-              {(!!summary?.invoiceDeliveryFailures.length || invoiceRetryFeedback?.state === 'success') && <section className="rounded-2xl border border-red-200 bg-red-50 p-5" aria-live="polite">
-                {invoiceRetryFeedback?.state === 'success' && <p className="mb-4 rounded-xl bg-green-100 px-4 py-3 font-arabic text-xs font-bold text-green-800" role="status" data-testid={`status-invoice-retry-${invoiceRetryFeedback.orderId}`}>{invoiceRetryFeedback.message} للطلب #{invoiceRetryFeedback.orderId}.</p>}
-                {!!summary?.invoiceDeliveryFailures.length && <>
-                <div className="flex items-start gap-3"><AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-red-700" /><div><h3 className="font-arabic text-sm font-bold text-red-800">فواتير تحتاج إلى متابعة</h3><p className="mt-1 font-arabic text-xs leading-6 text-red-700">تعذّر إرسال {summary.invoiceDeliveryFailures.length} فاتورة بعد 3 محاولات أو أكثر. لم يؤثر ذلك على تأكيد الطلب أو الدفع.</p></div></div>
-                <div className="mt-4 divide-y divide-red-200">{summary.invoiceDeliveryFailures.map((failure) => <div key={failure.id} className="py-3 font-arabic text-xs" data-testid={`row-invoice-failure-${failure.id}`}><div className="flex flex-wrap items-center justify-between gap-3"><div><strong className="text-red-900">طلب #{failure.id}</strong><span className="mr-2 text-red-700">{failure.customerName}</span><div className="mt-1 text-red-700"><strong>{failure.attempts} محاولات</strong><span className="mr-2 font-sans text-[10px]">{failure.lastError}</span>{failure.nextAttemptAt && <div className="mt-1">المحاولة التالية: {new Date(failure.nextAttemptAt).toLocaleString("ar-SA")}</div>}</div></div><button type="button" onClick={() => void retryInvoiceDelivery(failure.id)} disabled={retryingInvoiceId !== null} className="focus-ring flex items-center gap-2 rounded-xl border border-red-300 bg-white px-3 py-2 font-arabic text-[11px] font-bold text-red-800 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-60" data-testid={`button-retry-invoice-${failure.id}`}><RefreshCw className={`h-3.5 w-3.5 ${retryingInvoiceId === failure.id ? 'animate-spin' : ''}`} />{retryingInvoiceId === failure.id ? 'جارٍ الإرسال...' : 'إعادة إرسال الآن'}</button></div>{invoiceRetryFeedback?.orderId === failure.id && invoiceRetryFeedback.state === 'failed' && <p className="mt-2 rounded-lg bg-red-100 px-3 py-2 text-red-800" role="alert" data-testid={`status-invoice-retry-${failure.id}`}>{invoiceRetryFeedback.message}</p>}</div>)}</div>
-                </>}
-              </section>}
-             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{[
-               ['مبيعات مدفوعة', summary ? formatPrice(summary.revenue) : '—', ShoppingBag],
-               ['الطلبات المدفوعة', summary?.paidOrders ?? '—', Check],
-               ['متوسط قيمة الطلب', summary ? formatPrice(summary.averageOrder) : '—', BarChart3],
-                ['إيراد الطلبات المكتملة', summary ? formatPrice(summary.completedRevenue) : '—', PackageCheck],
-             ].map(([label, value, Icon]) => { const StatIcon = Icon as typeof BarChart3; return <section key={label as string} className="rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5"><div className="flex items-start justify-between"><div><p className="font-arabic text-[11px] text-[hsl(var(--muted-foreground))]">{label as string}</p><strong className="mt-3 block font-arabic text-2xl text-[hsl(var(--primary))]">{value as string | number}</strong></div><div className="rounded-xl bg-[hsl(var(--muted))] p-3 text-[hsl(var(--primary))]"><StatIcon className="h-5 w-5" /></div></div></section>; })}</div>
               <section className="rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-6">
-                <div><h3 className="font-arabic text-base font-bold text-[hsl(var(--primary))]">العملاء والتسويق</h3><p className="mt-1 font-arabic text-[10px] text-[hsl(var(--muted-foreground))]">تشمل جميع الحسابات المسجلة، حتى لو لم ينشئ العميل طلبًا.</p></div>
+                <div><h3 className="font-arabic text-base font-bold text-[hsl(var(--primary))]">العملاء والتسويق</h3><p className="mt-1 font-arabic text-[10px] text-[hsl(var(--muted-foreground))]">ملخص الحسابات المسجلة وموافقتها على التواصل التسويقي.</p></div>
                 <div className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{[
                   ['إجمالي العملاء', summary?.customers ?? '—', UserRound],
                   ['بيانات مكتملة', summary?.completeCustomerProfiles ?? '—', Check],
@@ -1748,47 +1627,20 @@ function AdminDashboard({ onLogout }: { onLogout: () => void }) {
                   ['الزوار الفريدون', summary ? analytics.visitors : '—', UsersRound],
                   ['مشاهدات الصفحات', summary ? analytics.pageViews : '—', Eye],
                   ['الجلسات', summary ? analytics.sessions : '—', MonitorSmartphone],
-                  ['التحويل إلى طلب', summary ? `${analytics.conversionRate}%` : '—', TrendingUp],
                 ].map(([label, value, Icon]) => { const StatIcon = Icon as typeof BarChart3; return <div key={label as string} className="rounded-2xl bg-[hsl(var(--muted)/.65)] p-4"><div className="flex items-center justify-between"><p className="font-arabic text-[11px] text-[hsl(var(--muted-foreground))]">{label as string}</p><StatIcon className="h-4 w-4 text-[hsl(var(--primary))]" /></div><strong className="mt-3 block font-arabic text-xl text-[hsl(var(--primary))]">{value as string | number}</strong></div>; })}</div>
-                <div className="mt-6 rounded-2xl border border-[hsl(var(--border))] p-5"><div className="flex items-center justify-between gap-3"><h4 className="font-arabic text-xs font-bold text-[hsl(var(--primary))]">الزيارات خلال آخر 7 أيام</h4><span className="font-arabic text-[10px] text-[hsl(var(--muted-foreground))]">{analytics.orders} طلب خلال الفترة</span></div>{analytics.daily.length ? <div className="mt-6 flex h-36 items-end gap-3 border-b border-[hsl(var(--border))] pb-2">{analytics.daily.map((day) => <div key={day.date} className="flex h-full min-w-0 flex-1 flex-col justify-end gap-2 text-center"><div title={`${day.views} مشاهدة · ${day.visitors} زائر`} className="min-h-1 rounded-t-lg bg-[hsl(var(--accent))]" style={{ height: `${Math.max((day.views / maxDailyTraffic) * 100, 4)}%` }} /><span className="font-arabic text-[9px] text-[hsl(var(--muted-foreground))]">{new Date(`${day.date}T12:00:00`).toLocaleDateString('ar-SA', { weekday: 'short' })}</span></div>)}</div> : <p className="mt-5 rounded-xl bg-[hsl(var(--muted))] p-5 text-center font-arabic text-xs text-[hsl(var(--muted-foreground))]">سيظهر اتجاه الزيارات هنا بعد جمع البيانات.</p>}</div>
+                <div className="mt-6 rounded-2xl border border-[hsl(var(--border))] p-5"><h4 className="font-arabic text-xs font-bold text-[hsl(var(--primary))]">الزيارات خلال آخر 7 أيام</h4>{analytics.daily.length ? <div className="mt-6 flex h-36 items-end gap-3 border-b border-[hsl(var(--border))] pb-2">{analytics.daily.map((day) => <div key={day.date} className="flex h-full min-w-0 flex-1 flex-col justify-end gap-2 text-center"><div title={`${day.views} مشاهدة · ${day.visitors} زائر`} className="min-h-1 rounded-t-lg bg-[hsl(var(--accent))]" style={{ height: `${Math.max((day.views / maxDailyTraffic) * 100, 4)}%` }} /><span className="font-arabic text-[9px] text-[hsl(var(--muted-foreground))]">{new Date(`${day.date}T12:00:00`).toLocaleDateString('ar-SA', { weekday: 'short' })}</span></div>)}</div> : <p className="mt-5 rounded-xl bg-[hsl(var(--muted))] p-5 text-center font-arabic text-xs text-[hsl(var(--muted-foreground))]">سيظهر اتجاه الزيارات هنا بعد جمع البيانات.</p>}</div>
                 <div className="mt-6 grid min-w-0 gap-6 xl:grid-cols-3">
                   <div className="min-w-0"><h4 className="font-arabic text-xs font-bold text-[hsl(var(--primary))]">الصفحات الأكثر زيارة</h4><div className="mt-3 min-w-0 divide-y divide-[hsl(var(--border))]">{analytics.topPages.length ? analytics.topPages.map((item) => <div key={item.path} className="flex min-w-0 items-center justify-between gap-3 py-3"><span dir="ltr" className="min-w-0 truncate font-sans text-[11px]">{item.path}</span><span className="shrink-0 font-arabic text-[10px] text-[hsl(var(--muted-foreground))]">{item.views} مشاهدة</span></div>) : <p className="py-4 font-arabic text-xs text-[hsl(var(--muted-foreground))]">ستظهر البيانات بعد بدء الزيارات.</p>}</div></div>
                   <div className="min-w-0"><h4 className="font-arabic text-xs font-bold text-[hsl(var(--primary))]">مصادر الزيارات</h4><div className="mt-3 min-w-0 divide-y divide-[hsl(var(--border))]">{analytics.sources.length ? analytics.sources.map((item) => <div key={item.source} className="flex min-w-0 items-center justify-between gap-3 py-3"><span className="min-w-0 truncate font-sans text-[11px]">{item.source}</span><span className="shrink-0 font-arabic text-[10px] text-[hsl(var(--muted-foreground))]">{item.visitors} زائر</span></div>) : <p className="py-4 font-arabic text-xs text-[hsl(var(--muted-foreground))]">لا توجد مصادر مسجلة بعد.</p>}</div></div>
                   <div className="min-w-0"><h4 className="font-arabic text-xs font-bold text-[hsl(var(--primary))]">الأجهزة المستخدمة</h4><div className="mt-3 min-w-0 space-y-3">{analytics.devices.length ? analytics.devices.map((item) => { const total = Math.max(analytics.pageViews, 1); return <div className="min-w-0" key={item.device}><div className="mb-1 flex min-w-0 justify-between font-arabic text-[11px]"><span>{item.device}</span><strong>{Math.round((item.views / total) * 100)}%</strong></div><div className="h-2 max-w-full overflow-hidden rounded-full bg-[hsl(var(--muted))]"><div className="h-full max-w-full rounded-full bg-[hsl(var(--primary))]" style={{ width: `${(item.views / total) * 100}%` }} /></div></div>; }) : <p className="py-4 font-arabic text-xs text-[hsl(var(--muted-foreground))]">لا توجد أجهزة مسجلة بعد.</p>}</div></div>
                 </div>
               </section>
-             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{[
-               ['إجمالي الطلبات', summary?.orders ?? '—', ClipboardList],
-               ['دفع إلكتروني معلّق', summary?.pendingPaymentOrders ?? '—', ShoppingBag],
-               ['تحصيل عند الاستلام', summary?.codOutstandingOrders ?? '—', Truck],
-               ['قيد الشحن', summary?.shippedOrders ?? '—', Truck],
-               ['طلبات مكتملة', summary?.completedOrders ?? '—', PackageCheck],
-               ['طلبات جديدة', summary?.newOrders ?? '—', Sparkles],
-               ['طلبات ملغاة', summary?.cancelledOrders ?? '—', X],
-               ['منتجات نشطة', summary?.activeProducts ?? '—', BarChart3],
-             ].map(([label, value, Icon]) => { const StatIcon = Icon as typeof BarChart3; return <section key={label as string} className="rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5"><div className="flex items-start justify-between"><div><p className="font-arabic text-[11px] text-[hsl(var(--muted-foreground))]">{label as string}</p><strong className="mt-3 block font-arabic text-2xl text-[hsl(var(--primary))]">{value as string | number}</strong></div><div className="rounded-xl bg-[hsl(var(--muted))] p-3 text-[hsl(var(--primary))]"><StatIcon className="h-5 w-5" /></div></div></section>; })}</div>
-              <div className="grid gap-6 xl:grid-cols-3">
-                <section className="rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-6"><h3 className="font-arabic text-sm font-bold text-[hsl(var(--primary))]">ملخص التحصيل</h3><div className="mt-4 space-y-3">{[['مبالغ عند الاستلام لم تُحصّل', summary ? formatPrice(summary.codOutstandingAmount) : '—'], ['إجمالي الخصومات للطلبات المدفوعة', summary ? formatPrice(summary.discounts) : '—']].map(([label, value]) => <div key={label} className="flex items-center justify-between gap-3 rounded-xl bg-[hsl(var(--muted)/.6)] px-4 py-3 font-arabic text-xs"><span className="text-[hsl(var(--muted-foreground))]">{label}</span><strong className="text-[hsl(var(--primary))]">{value}</strong></div>)}</div></section>
-                <section className="rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-6"><h3 className="font-arabic text-sm font-bold text-[hsl(var(--primary))]">طرق الدفع</h3><div className="mt-4 divide-y divide-[hsl(var(--border))]">{summary?.paymentMethodCounts.map((item) => <div key={item.method} className="flex justify-between py-3 font-arabic text-xs"><span>{item.method === 'cash_on_delivery' ? 'الدفع عند الاستلام' : item.method === 'wallet' ? 'المحفظة' : 'دفع إلكتروني'}</span><strong className="text-[hsl(var(--primary))]">{item.count}</strong></div>)}</div></section>
-                <section className="rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-6"><h3 className="font-arabic text-sm font-bold text-[hsl(var(--primary))]">الحالة المالية</h3><div className="mt-4 divide-y divide-[hsl(var(--border))]">{summary?.paymentCounts.map((item) => <div key={item.status} className="flex justify-between py-3 font-arabic text-xs"><span>{item.status}</span><strong className="text-[hsl(var(--primary))]">{item.count}</strong></div>)}</div></section>
-              </div>
-             <div className="grid gap-6 xl:grid-cols-[1.25fr_.75fr]">
-               <section className="rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-6"><div className="flex items-center justify-between"><h3 className="font-arabic text-sm font-bold text-[hsl(var(--primary))]">المبيعات خلال آخر ٧ أيام</h3><span className="font-arabic text-[10px] text-[hsl(var(--muted-foreground))]">مدفوعات مؤكدة</span></div>{summary?.dailySales.length ? <div className="mt-7 flex h-44 items-end gap-3 border-b border-[hsl(var(--border))] pb-2">{summary.dailySales.map((day) => <div key={day.date} className="flex h-full min-w-0 flex-1 flex-col justify-end gap-2 text-center"><div title={formatPrice(day.revenue)} className="min-h-1 rounded-t-lg bg-[hsl(var(--primary))] transition hover:bg-[hsl(var(--accent-foreground))]" style={{ height: `${Math.max((day.revenue / maxDailyRevenue) * 100, 3)}%` }} /><span className="font-arabic text-[9px] text-[hsl(var(--muted-foreground))]">{new Date(`${day.date}T12:00:00`).toLocaleDateString('ar-SA', { weekday: 'short' })}</span></div>)}</div> : <p className="mt-6 rounded-xl bg-[hsl(var(--muted))] p-6 text-center font-arabic text-xs text-[hsl(var(--muted-foreground))]">ستظهر المبيعات اليومية هنا بعد وصول الطلبات المدفوعة.</p>}</section>
-               <section className="rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-6"><h3 className="font-arabic text-sm font-bold text-[hsl(var(--primary))]">حالة الطلبات</h3><div className="mt-5 space-y-3">{orderStatuses.map(({ status, count }) => { const width = Math.max((count / Math.max(summary?.orders ?? 0, 1)) * 100, count ? 6 : 0); return <div key={status}><div className="mb-1 flex justify-between font-arabic text-[11px]"><span>{status}</span><strong className="text-[hsl(var(--primary))]">{count}</strong></div><div className="h-2 overflow-hidden rounded-full bg-[hsl(var(--muted))]"><div className="h-full rounded-full bg-[hsl(var(--accent))]" style={{ width: `${width}%` }} /></div></div>; })}</div></section>
-             </div>
-             <div className="grid gap-6 xl:grid-cols-2">
-               <section className="rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-6"><h3 className="font-arabic text-sm font-bold text-[hsl(var(--primary))]">أفضل المنتجات مبيعاً</h3>{summary?.topProducts.length ? <div className="mt-4 divide-y divide-[hsl(var(--border))]">{summary.topProducts.map((product, index) => <div key={product.name} className="flex items-center justify-between gap-4 py-3"><div className="flex items-center gap-3"><span className="flex h-7 w-7 items-center justify-center rounded-full bg-[hsl(var(--muted))] font-sans text-[11px] font-bold text-[hsl(var(--primary))]">{index + 1}</span><span className="font-arabic text-xs font-bold">{product.name}</span></div><div className="text-left"><strong className="block font-arabic text-xs text-[hsl(var(--primary))]">{formatPrice(product.revenue)}</strong><span className="font-arabic text-[10px] text-[hsl(var(--muted-foreground))]">{product.quantity} وحدة</span></div></div>)}</div> : <p className="mt-5 font-arabic text-xs text-[hsl(var(--muted-foreground))]">لا توجد مبيعات مدفوعة بعد.</p>}</section>
-               <section className="rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-6"><h3 className="font-arabic text-sm font-bold text-[hsl(var(--primary))]">آخر الطلبات</h3>{summary?.recentOrders.length ? <div className="mt-4 divide-y divide-[hsl(var(--border))]">{summary.recentOrders.map((order) => <div key={order.id} className="flex items-center justify-between gap-4 py-3 font-arabic text-xs"><div><Link href={`/admin/orders/${order.id}`} data-testid={`link-recent-order-${order.id}`} className="focus-ring cursor-pointer font-bold text-[hsl(var(--primary))] underline-offset-4 hover:underline">طلب #{order.id}</Link><p className="mt-1 text-[10px] text-[hsl(var(--muted-foreground))]">{order.customerName} · {order.status}</p></div><div className="text-left"><strong className="block text-[hsl(var(--primary))]">{formatPrice(order.total)}</strong><span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-[9px] font-bold ${order.paymentStatus === 'مدفوع' ? 'bg-green-50 text-green-700' : 'bg-amber-50 text-amber-700'}`}>{order.paymentStatus}</span></div></div>)}</div> : <p className="mt-5 font-arabic text-xs leading-7 text-[hsl(var(--muted-foreground))]">لا توجد طلبات بعد.</p>}</section>
-             </div>
            </div>}
-          {tab === 'settings' && <form onSubmit={async (event) => { event.preventDefault(); setSaving(true); setError(''); try { const result = await api<{ whatsappNumber: string; instagramUrl: string; orderNotificationEmail?: string }>('/admin/contact-settings', { method: 'PATCH', body: JSON.stringify({ whatsappNumber: adminWhatsappNumber, instagramUrl: adminInstagramUrl, orderNotificationEmail: adminNotificationEmail.trim() }) }); setAdminWhatsappNumber(result.whatsappNumber); setAdminInstagramUrl(result.instagramUrl); setAdminNotificationEmail(result.orderNotificationEmail ?? ''); } catch (cause) { setError(cause instanceof Error ? cause.message : 'تعذر حفظ إعدادات التواصل'); } finally { setSaving(false); } }} className="max-w-xl space-y-5 rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-6">
+           {tab === 'settings' && <form onSubmit={async (event) => { event.preventDefault(); setSaving(true); setError(''); try { const result = await api<{ whatsappNumber: string; instagramUrl: string }>('/admin/contact-settings', { method: 'PATCH', body: JSON.stringify({ whatsappNumber: adminWhatsappNumber, instagramUrl: adminInstagramUrl }) }); setAdminWhatsappNumber(result.whatsappNumber); setAdminInstagramUrl(result.instagramUrl); } catch (cause) { setError(cause instanceof Error ? cause.message : 'تعذر حفظ إعدادات التواصل'); } finally { setSaving(false); } }} className="max-w-xl space-y-5 rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-6">
             <div className="flex items-center gap-3"><div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#25D366] text-white"><WhatsAppIcon className="h-7 w-7" /></div><div><h3 className="font-arabic text-sm font-bold text-[hsl(var(--primary))]">رقم واتساب خدمة العملاء</h3><p className="mt-1 font-arabic text-[10px] text-[hsl(var(--muted-foreground))]">يظهر في زر التواصل الثابت داخل المتجر.</p></div></div>
             <label className="block font-arabic text-[11px] font-bold text-[hsl(var(--muted-foreground))]">رقم الجوال<input required inputMode="tel" dir="ltr" value={adminWhatsappNumber} onChange={(event) => setAdminWhatsappNumber(event.target.value)} placeholder="05xxxxxxxx" className="focus-ring mt-2 w-full rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-4 py-3 font-sans text-sm outline-none" /></label>
              <div className="border-t border-[hsl(var(--border))] pt-5"><div className="flex items-center gap-3"><div className="flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-purple-600 via-pink-500 to-amber-400 text-white"><Instagram className="h-7 w-7" /></div><div><h3 className="font-arabic text-sm font-bold text-[hsl(var(--primary))]">حساب إنستقرام</h3><p className="mt-1 font-arabic text-[10px] text-[hsl(var(--muted-foreground))]">يظهر في روابط التواصل أسفل المتجر.</p></div></div></div>
              <label className="block font-arabic text-[11px] font-bold text-[hsl(var(--muted-foreground))]">رابط الحساب<input type="url" dir="ltr" value={adminInstagramUrl} onChange={(event) => setAdminInstagramUrl(event.target.value)} placeholder="https://www.instagram.com/username" className="focus-ring mt-2 w-full rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-4 py-3 font-sans text-sm outline-none" /></label>
-             <div className="border-t border-[hsl(var(--border))] pt-5"><h3 className="font-arabic text-sm font-bold text-[hsl(var(--primary))]">بريد إشعارات الطلبات</h3><p className="mt-1 font-arabic text-[10px] leading-5 text-[hsl(var(--muted-foreground))]">يستلم نسخة من فاتورة كل طلب مؤكد الدفع أو طلب دفع عند الاستلام، متضمنة المنتجات والكميات وملف PDF. رسائل تشغيلية فقط وليست تسويقية.</p></div>
-             <label className="block font-arabic text-[11px] font-bold text-[hsl(var(--muted-foreground))]">بريد إشعارات الطلبات<input type="email" dir="ltr" data-testid="input-order-notification-email" value={adminNotificationEmail} onChange={(event) => setAdminNotificationEmail(event.target.value)} placeholder="orders@example.com" className="focus-ring mt-2 w-full rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-4 py-3 font-sans text-sm outline-none" /></label>
-             {!adminNotificationEmail.trim() && <p data-testid="status-notification-email-empty" className="rounded-xl bg-amber-50 px-4 py-3 font-arabic text-[11px] leading-5 text-amber-800">لا يوجد مستلم محدد حالياً، لذلك لن تصل نسخة إدارية من الطلبات. يستمر إرسال الفاتورة للعميل كالمعتاد.</p>}
              <button disabled={saving} type="submit" data-testid="button-save-contact-settings" className="focus-ring flex cursor-pointer items-center gap-2 rounded-xl bg-[hsl(var(--primary))] px-5 py-3 font-arabic text-xs font-bold text-white disabled:opacity-60"><Save className="h-4 w-4" />{saving ? 'جارٍ الحفظ...' : 'حفظ إعدادات التواصل'}</button>
           </form>}
           {tab === 'advertisements' && <div className="space-y-5">
@@ -1804,7 +1656,7 @@ function AdminDashboard({ onLogout }: { onLogout: () => void }) {
               <div className="flex gap-2 sm:col-span-2"><button disabled={saving || uploadingImage || !editingAdvertisement.imageUrl} type="submit" className="focus-ring flex items-center gap-2 rounded-xl bg-[hsl(var(--primary))] px-4 py-3 font-arabic text-xs font-bold text-[hsl(var(--primary-foreground))] disabled:opacity-50"><Save className="h-4 w-4" />{saving ? 'جارٍ الحفظ...' : 'حفظ الإعلان'}</button><button type="button" onClick={() => setEditingAdvertisement(null)} className="focus-ring rounded-xl border border-[hsl(var(--border))] px-4 py-3 font-arabic text-xs font-bold text-[hsl(var(--muted-foreground))]">إلغاء</button></div>
             </form>}
             <div className="grid gap-4 sm:grid-cols-2">{adminAdvertisements.map((advertisement) => <article key={advertisement.id} className="overflow-hidden rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))]"><img src={advertisement.imageUrl} alt={advertisement.title} className="h-36 w-full object-cover" /><div className="p-4"><div className="flex items-start justify-between gap-3"><div><h3 className="font-arabic text-sm font-bold text-[hsl(var(--primary))]">{advertisement.title}</h3><p className="mt-1 line-clamp-2 font-arabic text-[10px] leading-5 text-[hsl(var(--muted-foreground))]">{advertisement.description || 'بدون نص إضافي'}</p></div><span className={`shrink-0 rounded-full px-2 py-1 font-arabic text-[9px] font-bold ${advertisement.isActive ? 'bg-green-50 text-green-700' : 'bg-stone-100 text-stone-600'}`}>{advertisement.isActive ? 'ظاهر' : 'مخفي'}</span></div><div className="mt-4 flex items-center justify-between border-t border-[hsl(var(--border))] pt-3"><span className="font-arabic text-[10px] text-[hsl(var(--muted-foreground))]">الترتيب: {advertisement.sortOrder}</span><div className="flex gap-1"><button type="button" aria-label={`تعديل ${advertisement.title}`} onClick={() => setEditingAdvertisement(advertisement)} className="focus-ring rounded-lg p-2 text-[hsl(var(--primary))] hover:bg-[hsl(var(--muted))]"><Pencil className="h-4 w-4" /></button><button type="button" aria-label={`حذف ${advertisement.title}`} onClick={() => void deleteAdvertisement(advertisement.id)} className="focus-ring rounded-lg p-2 text-red-600 hover:bg-red-50"><Trash2 className="h-4 w-4" /></button></div></div></div></article>)}</div>
-            {adminAdvertisements.length === 0 && !editingAdvertisement && <div className="rounded-2xl border border-dashed border-[hsl(var(--border))] bg-white p-10 text-center"><Megaphone className="mx-auto h-9 w-9 text-[hsl(var(--accent))]" /><p className="mt-4 font-arabic text-sm font-bold text-[hsl(var(--primary))]">لا توجد إعلانات بعد</p><p className="mt-2 font-arabic text-xs text-[hsl(var(--muted-foreground))]">أضف أول إعلان ليظهر بين المنتجات والشركات.</p></div>}
+             {adminAdvertisements.length === 0 && !editingAdvertisement && <div className="rounded-2xl border border-dashed border-[hsl(var(--border))] bg-white p-10 text-center"><Megaphone className="mx-auto h-9 w-9 text-[hsl(var(--accent))]" /><p className="mt-4 font-arabic text-sm font-bold text-[hsl(var(--primary))]">لا توجد إعلانات بعد</p><p className="mt-2 font-arabic text-xs text-[hsl(var(--muted-foreground))]">يمكنك حفظ مواد الإعلان وإدارتها من هنا.</p></div>}
           </div>}
           {tab === 'companies' && <div className="space-y-5">
              <div className="flex items-center justify-between"><p className="font-arabic text-xs text-[hsl(var(--muted-foreground))]">{adminCompanies.length} شركات في الكتالوج</p><button type="button" onClick={() => setEditingCompany({ name: '', logoUrl: '', isActive: true, sortOrder: 0 })} className="focus-ring flex items-center gap-2 rounded-xl bg-[hsl(var(--primary))] px-4 py-3 font-arabic text-xs font-bold text-[hsl(var(--primary-foreground))]"><Plus className="h-4 w-4" />إضافة شركة</button></div>
@@ -1817,62 +1669,12 @@ function AdminDashboard({ onLogout }: { onLogout: () => void }) {
             </form>}
                <div className="overflow-hidden rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))]"><div className="overflow-x-auto"><table className="w-full min-w-[640px] text-right"><thead className="bg-[hsl(var(--muted)/.6)]"><tr>{['الشركة', 'الترتيب', 'الحالة', 'إجراءات'].map((item) => <th key={item} className="px-5 py-4 font-arabic text-[11px] text-[hsl(var(--muted-foreground))]">{item}</th>)}</tr></thead><tbody>{adminCompanies.map((company) => <tr key={company.id} className="border-t border-[hsl(var(--border))]"><td className="px-5 py-4"><div className="flex items-center gap-3">{company.logoUrl ? <img src={company.logoUrl} alt="" className="h-8 w-8 rounded-md bg-white object-contain" /> : <div className="flex h-8 w-8 items-center justify-center rounded-md bg-[hsl(var(--muted))] text-[10px] font-bold text-[hsl(var(--primary))]">{company.name.charAt(0)}</div>}<strong className="block font-arabic text-xs text-[hsl(var(--primary))]">{company.name}</strong></div></td><td className="px-5 py-4 font-arabic text-xs">{company.sortOrder}</td><td className="px-5 py-4"><span className={`rounded-full px-3 py-1 font-arabic text-[10px] font-bold ${company.isActive ? 'bg-green-50 text-green-700' : 'bg-stone-100 text-stone-600'}`}>{company.isActive ? 'نشط' : 'مخفي'}</span></td><td className="px-5 py-4"><div className="flex gap-2"><button type="button" aria-label={`تعديل ${company.name}`} title="تعديل الشركة" onClick={() => setEditingCompany(company)} className="focus-ring rounded-lg p-2 text-[hsl(var(--primary))] hover:bg-[hsl(var(--muted))]"><Pencil className="h-4 w-4" /></button><button type="button" aria-label={`حذف ${company.name}`} title="حذف الشركة" onClick={() => void deleteCompany(company.id)} className="focus-ring rounded-lg p-2 text-red-600 hover:bg-red-50"><Trash2 className="h-4 w-4" /></button></div></td></tr>)}</tbody></table></div></div>
           </div>}
-          {(tab === 'products' || tab === 'wholesale-products') && <div className="space-y-5">
-             <div className="flex items-center justify-between"><p className="font-arabic text-xs text-[hsl(var(--muted-foreground))]">{adminProducts.filter((product) => product.catalog === (tab === 'wholesale-products' ? 'wholesale' : 'regular')).length} منتجات في {tab === 'wholesale-products' ? 'سوق الجملة' : 'الكتالوج'}</p><button type="button" onClick={() => setEditing({ ...emptyAdminProduct, catalog: tab === 'wholesale-products' ? 'wholesale' : 'regular', category: tab === 'wholesale-products' ? 'مبيعات الجملة' : 'عبوات المياه', minimumQuantity: tab === 'wholesale-products' ? 10 : 1 })} className="focus-ring flex items-center gap-2 rounded-xl bg-[hsl(var(--primary))] px-4 py-3 font-arabic text-xs font-bold text-[hsl(var(--primary-foreground))]"><Plus className="h-4 w-4" />إضافة {tab === 'wholesale-products' ? 'منتج جملة' : 'منتج'}</button></div>
-            {editing && <form onSubmit={saveProduct} className="grid gap-4 rounded-2xl border border-[hsl(var(--accent)/.6)] bg-[hsl(var(--card))] p-5 sm:grid-cols-2"><h3 className="sm:col-span-2 font-arabic text-sm font-bold text-[hsl(var(--primary))]">{editing.id ? 'تعديل منتج' : 'إضافة منتج جديد'}</h3>{[['name', 'اسم المنتج'], ['detail', 'الوصف المختصر'], ['price', 'سعر المنتج'], ['deliveryFee', 'سعر التوصيل'], ['badge', 'شارة اختيارية']].map(([key, label]) => { const numeric = key === 'price' || key === 'deliveryFee'; return <label key={key} className="font-arabic text-[11px] font-bold text-[hsl(var(--muted-foreground))]">{label}<input required={key !== 'badge'} type={numeric ? 'number' : 'text'} min={numeric ? 0 : undefined} step={numeric ? '0.01' : undefined} value={String(editing[key as keyof typeof editing] ?? '')} onChange={(event) => setEditing({ ...editing, [key]: numeric ? Number(event.target.value) : event.target.value })} className="focus-ring mt-2 w-full rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 py-2.5 font-arabic text-xs outline-none" />{key === 'deliveryFee' && <span className="mt-1 block text-[9px] font-normal">تُضاف مرة واحدة عند وجود هذا المنتج في طلب التوصيل. ضع 0 للتوصيل المجاني.</span>}</label>; })}
-              <label className="font-arabic text-[11px] font-bold text-[hsl(var(--muted-foreground))]">الحد الأدنى لهذا المنتج<input required type="number" min={1} max={1000} step={1} value={String(editing.minimumQuantity ?? 1)} onChange={(event) => setEditing({ ...editing, minimumQuantity: Number(event.target.value) })} className="focus-ring mt-2 w-full rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 py-2.5 font-sans text-xs outline-none" /><span className="mt-1 block text-[9px] font-normal">أقل كمية يمكن للعميل إضافتها من هذا المنتج.</span></label>
-              <label className="font-arabic text-[11px] font-bold text-[hsl(var(--muted-foreground))]">الشركة (اختياري)<select value={editing.companyId ?? ''} onChange={(event) => setEditing({ ...editing, companyId: event.target.value ? Number(event.target.value) : null })} className="focus-ring mt-2 w-full rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 py-2.5 font-arabic text-xs outline-none"><option value="">بدون شركة</option>{adminCompanies.map(company => <option key={company.id} value={company.id}>{company.name}</option>)}</select></label>
-              <label className="font-arabic text-[11px] font-bold text-[hsl(var(--muted-foreground))]">التصنيف<select value={editing.category} onChange={(event) => setEditing({ ...editing, category: event.target.value })} className="focus-ring mt-2 w-full rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 py-2.5 font-arabic text-xs outline-none">{(editing.catalog === 'wholesale' ? ['مبيعات الجملة'] : ['عبوات المياه', 'باقات السقيا', 'اشتراكات', 'عروض المياه']).map((value) => <option key={value}>{value}</option>)}</select></label>
-              <label className="sm:col-span-2 font-arabic text-[11px] font-bold text-[hsl(var(--muted-foreground))]">صورة المنتج<input type="file" accept="image/jpeg,image/png,image/webp" disabled={uploadingImage} onChange={(event) => { const file = event.target.files?.[0]; if (file) void uploadImage(file, 'product'); }} className="focus-ring mt-2 block w-full rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 py-2 font-arabic text-xs outline-none file:ml-3 file:rounded-lg file:border-0 file:bg-[hsl(var(--primary))] file:px-3 file:py-2 file:font-arabic file:text-xs file:font-bold file:text-[hsl(var(--primary-foreground))]" />{uploadingImage && <span className="mt-2 block text-[10px] text-[hsl(var(--accent-foreground))]">جارٍ رفع الصورة...</span>}{editing.imageUrl && <div className="mt-3 flex items-center gap-3"><img src={editing.imageUrl} alt="معاينة صورة المنتج" className="h-14 w-14 rounded-lg object-cover" /><button type="button" onClick={() => setEditing({ ...editing, imageUrl: '' })} className="text-[10px] text-red-600">إزالة الصورة</button></div>}</label>
-              <label className="flex items-center gap-2 self-end pb-3 font-arabic text-xs font-bold text-[hsl(var(--primary))]"><input checked={editing.isActive} type="checkbox" onChange={(event) => setEditing({ ...editing, isActive: event.target.checked })} />عرض في المتجر</label>
-              <div className="flex gap-2 sm:col-span-2"><button disabled={saving} type="submit" className="focus-ring flex items-center gap-2 rounded-xl bg-[hsl(var(--primary))] px-4 py-3 font-arabic text-xs font-bold text-[hsl(var(--primary-foreground))]"><Save className="h-4 w-4" />{saving ? 'جارٍ الحفظ...' : 'حفظ المنتج'}</button><button type="button" onClick={() => setEditing(null)} className="focus-ring rounded-xl border border-[hsl(var(--border))] px-4 py-3 font-arabic text-xs font-bold text-[hsl(var(--muted-foreground))]">إلغاء</button></div>
-            </form>}
-              <div className="overflow-hidden rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))]"><div className="overflow-x-auto"><table className="w-full min-w-[760px] text-right"><thead className="bg-[hsl(var(--muted)/.6)]"><tr>{['المنتج', 'الشركة', 'الحد الأدنى', 'سعر المنتج', 'سعر التوصيل', 'الحالة', 'إجراءات'].map((item) => <th key={item} className="px-5 py-4 font-arabic text-[11px] text-[hsl(var(--muted-foreground))]">{item}</th>)}</tr></thead><tbody>{adminProducts.filter((product) => product.catalog === (tab === 'wholesale-products' ? 'wholesale' : 'regular')).map((product) => <tr key={product.id} className="border-t border-[hsl(var(--border))]"><td className="px-5 py-4"><strong className="block font-arabic text-xs text-[hsl(var(--primary))]">{product.name}</strong><span className="mt-1 block font-arabic text-[10px] text-[hsl(var(--muted-foreground))]">{product.detail}</span></td><td className="px-5 py-4 font-arabic text-xs text-[hsl(var(--muted-foreground))]">{product.companyId ? adminCompanies.find(c => c.id === product.companyId)?.name || '—' : '—'}</td><td className="px-5 py-4 font-arabic text-xs">{product.minimumQuantity ?? 1} كرتون</td><td className="px-5 py-4 font-arabic text-xs font-bold">{formatPrice(product.price)}</td><td className="px-5 py-4 font-arabic text-xs font-bold text-[hsl(var(--accent-foreground))]">{product.deliveryFee ? formatPrice(product.deliveryFee) : 'مجاني'}</td><td className="px-5 py-4"><span className={`rounded-full px-3 py-1 font-arabic text-[10px] font-bold ${product.isActive ? 'bg-green-50 text-green-700' : 'bg-stone-100 text-stone-600'}`}>{product.isActive ? 'معروض' : 'مخفي'}</span></td><td className="px-5 py-4"><div className="flex gap-2"><button type="button" aria-label={`تعديل ${product.name}`} title="تعديل المنتج" onClick={() => setEditing(product)} className="focus-ring rounded-lg p-2 text-[hsl(var(--primary))] hover:bg-[hsl(var(--muted))]"><Pencil className="h-4 w-4" /></button><button type="button" aria-label={`حذف ${product.name}`} title="حذف المنتج" onClick={() => void deleteProduct(product.id)} className="focus-ring rounded-lg p-2 text-red-600 hover:bg-red-50"><Trash2 className="h-4 w-4" /></button></div></td></tr>)}</tbody></table></div></div>
-          </div>}
           {tab === 'customers' && <div className="overflow-hidden rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))]">
             <div className="border-b border-[hsl(var(--border))] p-5"><p className="font-arabic text-xs text-[hsl(var(--muted-foreground))]">بيانات العملاء المسجلين. لا تستخدم بيانات التواصل التسويقي إلا لمن وافق على استقبال العروض.</p></div>
             {adminCustomers.length ? <>
               <div className="divide-y divide-[hsl(var(--border))] sm:hidden">{adminCustomers.map((customer) => <article key={customer.id} className="space-y-3 p-5"><div className="flex items-center justify-between gap-3"><Link href={`/admin/customers/${customer.id}`} data-testid={`link-admin-customer-mobile-${customer.id}`} className="focus-ring cursor-pointer font-arabic text-sm font-bold text-[hsl(var(--primary))] underline-offset-4 hover:underline">{customer.name || '—'}</Link><span className={`shrink-0 rounded-full px-3 py-1 font-arabic text-[10px] font-bold ${customer.marketingConsent ? 'bg-green-50 text-green-700' : 'bg-stone-100 text-stone-600'}`}>{customer.marketingConsent ? 'موافق للتسويق' : 'غير موافق للتسويق'}</span></div><a href={`tel:${customer.phone}`} dir="ltr" className="block w-fit font-sans text-xs font-bold text-[hsl(var(--primary))] underline">{customer.phone || '—'}</a><a href={`mailto:${customer.email}`} dir="ltr" className="block break-all font-sans text-xs text-[hsl(var(--muted-foreground))] underline">{customer.email}</a><p className="font-arabic text-[10px] text-[hsl(var(--muted-foreground))]">آخر تحديث: {new Date(customer.updatedAt).toLocaleDateString('ar-SA')}</p></article>)}</div>
               <div className="hidden overflow-x-auto sm:block"><table className="w-full min-w-[760px] text-right"><thead className="bg-[hsl(var(--muted)/.6)]"><tr>{['الاسم', 'رقم الهاتف', 'البريد الإلكتروني', 'التواصل التسويقي', 'آخر تحديث'].map((item) => <th key={item} className="px-5 py-4 font-arabic text-[11px] text-[hsl(var(--muted-foreground))]">{item}</th>)}</tr></thead><tbody>{adminCustomers.map((customer) => <tr key={customer.id} className="border-t border-[hsl(var(--border))]"><td className="px-5 py-4 font-arabic text-xs font-bold text-[hsl(var(--primary))]"><Link href={`/admin/customers/${customer.id}`} data-testid={`link-admin-customer-${customer.id}`} className="focus-ring cursor-pointer underline-offset-4 hover:underline">{customer.name || '—'}</Link></td><td className="px-5 py-4 font-sans text-xs" dir="ltr">{customer.phone || '—'}</td><td className="px-5 py-4 font-sans text-xs" dir="ltr">{customer.email}</td><td className="px-5 py-4"><span className={`rounded-full px-3 py-1 font-arabic text-[10px] font-bold ${customer.marketingConsent ? 'bg-green-50 text-green-700' : 'bg-stone-100 text-stone-600'}`}>{customer.marketingConsent ? 'موافق' : 'غير موافق'}</span></td><td className="px-5 py-4 font-arabic text-[10px] text-[hsl(var(--muted-foreground))]">{new Date(customer.updatedAt).toLocaleDateString('ar-SA')}</td></tr>)}</tbody></table></div>
             </> : <div className="p-10 text-center"><UsersRound className="mx-auto h-8 w-8 text-[hsl(var(--accent))]" /><p className="mt-4 font-arabic text-sm font-bold text-[hsl(var(--primary))]">لا يوجد عملاء مسجلون بعد</p></div>}
-          </div>}
-          {tab === 'orders' && <div className="overflow-hidden rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))]">
-            <div className="border-b border-[hsl(var(--border))] p-5"><p className="font-arabic text-xs text-[hsl(var(--muted-foreground))]">تابع حالات الطلب والدفع واضغط على عرض التفاصيل لرؤية المنتجات والعنوان.</p></div>
-            {orders.length ? <div className="divide-y divide-[hsl(var(--border))]">{orders.map((order) => {
-              const expanded = expandedAdminOrderId === order.id;
-              return <article key={order.id} className="p-5" data-testid={`card-admin-order-${order.id}`}>
-                <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-                  <div><Link href={`/admin/orders/${order.id}`} data-testid={`link-admin-order-${order.id}`} className="focus-ring cursor-pointer font-arabic text-sm font-bold text-[hsl(var(--primary))] underline-offset-4 hover:text-[hsl(var(--accent-foreground))] hover:underline">طلب #{order.id}</Link><p className="mt-1 font-arabic text-[11px] text-[hsl(var(--muted-foreground))]">{order.customerName} · {order.customerPhone}</p></div>
-                  <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-                    <strong className="font-arabic text-xs">{formatPrice(order.total)}</strong>
-                    <span className={`rounded-full px-3 py-1 font-arabic text-[10px] font-bold ${order.paymentStatus === 'مدفوع' ? 'bg-green-50 text-green-700' : 'bg-amber-50 text-amber-700'}`}>{order.paymentStatus}</span>
-                    <select aria-label={`تغيير حالة الطلب ${order.id}`} data-testid={`select-order-status-${order.id}`} value={order.status} onChange={(event) => void updateOrder(order.id, event.target.value)} className="focus-ring rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 py-2 font-arabic text-xs outline-none">{['بانتظار الدفع', 'جديد', 'قيد التجهيز', 'تم الشحن', 'مكتمل', 'ملغي'].map((status) => <option key={status}>{status}</option>)}</select>
-                    <button type="button" onClick={() => setExpandedAdminOrderId(expanded ? null : order.id)} aria-expanded={expanded} data-testid={`button-order-details-${order.id}`} className="focus-ring flex items-center gap-1 rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--muted))] px-3 py-2 font-arabic text-xs font-bold text-[hsl(var(--primary))]">
-                      {expanded ? 'إخفاء التفاصيل' : 'عرض التفاصيل'}<ChevronLeft className={`h-4 w-4 transition-transform ${expanded ? '-rotate-90' : ''}`} />
-                    </button>
-                  </div>
-                </div>
-                {expanded && <div className="mt-5 space-y-4 border-t border-[hsl(var(--border))] pt-5" data-testid={`details-admin-order-${order.id}`}>
-                  <div className="rounded-xl bg-[hsl(var(--muted)/.55)] p-4">
-                    <p className="font-arabic text-[10px] font-bold text-[hsl(var(--muted-foreground))]">عنوان التوصيل</p>
-                    <p className="mt-1 font-arabic text-xs leading-6 text-[hsl(var(--primary))]">{order.fulfillmentMethod === 'pickup' ? `${order.customerCity ?? ''} · استلام من الفرع` : order.customerCity || 'لم تُسجل مدينة'}</p>
-                    {order.deliveryLatitude !== null && order.deliveryLatitude !== undefined && order.deliveryLongitude !== null && order.deliveryLongitude !== undefined && <a href={`https://www.openstreetmap.org/?mlat=${order.deliveryLatitude}&mlon=${order.deliveryLongitude}#map=18/${order.deliveryLatitude}/${order.deliveryLongitude}`} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1 font-arabic text-xs font-bold text-[hsl(var(--primary))] underline"><MapPin className="h-4 w-4" />فتح موقع التوصيل على OpenStreetMap</a>}
-                  </div>
-                  <div className="overflow-hidden rounded-xl border border-[hsl(var(--border))]">
-                    <div className="grid grid-cols-[1fr_auto_auto] gap-3 bg-[hsl(var(--muted))] px-4 py-3 font-arabic text-[10px] font-bold text-[hsl(var(--muted-foreground))]"><span>المنتج</span><span>الكمية</span><span>الإجمالي</span></div>
-                    {order.items.length ? order.items.map((item) => <div key={`${order.id}-${item.productId}`} className="grid grid-cols-[1fr_auto_auto] items-center gap-3 border-t border-[hsl(var(--border))] px-4 py-3 font-arabic text-xs"><strong className="text-[hsl(var(--primary))]">{item.productName}</strong><span>× {item.quantity}</span><span className="font-bold">{formatPrice(Number(item.unitPrice) * item.quantity)}</span></div>) : <p className="px-4 py-4 font-arabic text-xs text-[hsl(var(--muted-foreground))]">لا توجد أصناف مسجلة لهذا الطلب.</p>}
-                  </div>
-                  <div className="grid gap-2 sm:grid-cols-2">
-                    <div className="flex justify-between rounded-xl border border-[hsl(var(--border))] px-4 py-3 font-arabic text-xs"><span className="text-[hsl(var(--muted-foreground))]">طريقة الاستلام</span><strong>{order.fulfillmentMethod === 'pickup' ? 'استلام من الفرع' : 'توصيل إلى العنوان'}</strong></div>
-                     {order.fulfillmentMethod === 'delivery' && order.deliveryDate && <div className="flex justify-between rounded-xl border border-[hsl(var(--border))] px-4 py-3 font-arabic text-xs"><span className="text-[hsl(var(--muted-foreground))]">موعد التوصيل</span><strong>{new Date(`${order.deliveryDate}T12:00:00`).toLocaleDateString('ar-SA')} · {order.deliveryPeriod === 'evening' ? 'مساءً' : 'صباحًا'}</strong></div>}
-                    <div className="flex justify-between rounded-xl border border-[hsl(var(--border))] px-4 py-3 font-arabic text-xs"><span className="text-[hsl(var(--muted-foreground))]">طريقة الدفع</span><strong>{order.paymentMethod === 'cash_on_delivery' ? 'عند الاستلام' : order.paymentMethod === 'wallet' ? 'المحفظة + إلكتروني' : 'إلكتروني'}</strong></div>
-                    <div className="flex justify-between rounded-xl border border-[hsl(var(--border))] px-4 py-3 font-arabic text-xs"><span className="text-[hsl(var(--muted-foreground))]">إجمالي الكراتين</span><strong>{order.totalCartons ?? 0}</strong></div>
-                    {!!order.walletAmount && <div className="flex justify-between rounded-xl border border-green-200 bg-green-50 px-4 py-3 font-arabic text-xs text-green-800"><span>المستخدم من المحفظة</span><strong>{formatPrice(order.walletAmount)}</strong></div>}
-                    <div className="flex justify-between rounded-xl border border-[hsl(var(--border))] px-4 py-3 font-arabic text-xs"><span className="text-[hsl(var(--muted-foreground))]">رسوم التوصيل</span><strong>{order.deliveryFee ? formatPrice(order.deliveryFee) : 'مجاناً'}</strong></div>
-                  </div>
-                </div>}
-              </article>;
-            })}</div> : <div className="p-10 text-center"><ClipboardList className="mx-auto h-8 w-8 text-[hsl(var(--accent))]" /><p className="mt-4 font-arabic text-sm font-bold text-[hsl(var(--primary))]">لا توجد طلبات بعد</p><p className="mt-2 font-arabic text-xs text-[hsl(var(--muted-foreground))]">ستظهر الطلبات هنا عند إتمام العملاء لطلباتهم.</p></div>}
           </div>}
            {tab === 'discount-codes' && <div className="space-y-5">
              <div className="flex items-center justify-between"><p className="font-arabic text-xs text-[hsl(var(--muted-foreground))]">{adminDiscountCodes.length} أكواد خصم</p><button type="button" onClick={() => setEditingDiscountCode({ code: '', percentage: 10, maxDiscount: null, startsAt: null, expiresAt: null, isActive: true })} className="focus-ring flex items-center gap-2 rounded-xl bg-[hsl(var(--primary))] px-4 py-3 font-arabic text-xs font-bold text-[hsl(var(--primary-foreground))]"><Plus className="h-4 w-4" />إضافة كود خصم</button></div>
@@ -1899,7 +1701,6 @@ function AdminPage() {
   const [authenticated, setAuthenticated] = useState<boolean | null>(null);
   useEffect(() => { api<{ authenticated: boolean }>('/admin/session').then((value) => setAuthenticated(value.authenticated)).catch(() => setAuthenticated(false)); }, []);
   if (authenticated === null) return <div className="admin-shell flex min-h-[100dvh] items-center justify-center font-arabic text-sm text-[hsl(var(--primary))]">جارٍ تجهيز لوحة التحكم...</div>;
-  if (authenticated && /^\/admin\/orders\/[^/]+\/?$/.test(location)) return <AdminOrderDetailPage />;
   if (authenticated && /^\/admin\/customers\/[^/]+\/?$/.test(location)) return <AdminCustomerDetailPage />;
   return authenticated ? <AdminDashboard onLogout={() => setAuthenticated(false)} /> : <AdminLogin onSuccess={() => setAuthenticated(true)} />;
 }
