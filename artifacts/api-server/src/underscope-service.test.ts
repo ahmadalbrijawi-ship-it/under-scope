@@ -15,29 +15,26 @@ import {
 import type { ServiceRequestInput } from "../../../lib/api-zod/src/underscope.ts";
 
 const validInput: ServiceRequestInput = {
+  contactName: "مسؤول المشروع",
   companyName: "شركة تجريبية",
-  tradeName: "اسم تجاري",
-  unifiedNationalNumber: "1234567890",
-  commercialRegisterNumber: "12345",
-  entityType: "شركة",
-  businessActivity: "الخدمات",
-  city: "الخبر",
-  nationalAddress: "عنوان وطني 123",
-  employeeCount: 10,
-  email: "contact@example.com",
-  phone: "0551234567",
+  preferredContact: "email",
+  contactValue: "contact@example.com",
   requestedService: "إدارة سلاسل الإمداد",
-  serviceDetails: "",
+  serviceDetails: "نحتاج إلى دعم في تجهيز المشروع.",
   website: "",
 };
 
 test("validates Under Scope site content and service request submissions", () => {
   assert.equal(underScopeContentSchema.safeParse(DEFAULT_UNDERSCOPE_CONTENT).success, true);
   assert.equal(serviceRequestInputSchema.safeParse(validInput).success, true);
-  assert.equal(serviceRequestInputSchema.safeParse({ ...validInput, unifiedNationalNumber: "123" }).success, false);
-  assert.equal(serviceRequestInputSchema.safeParse({ ...validInput, phone: "0138670000" }).success, true);
-  assert.equal(serviceRequestInputSchema.safeParse({ ...validInput, phone: "not-a-number" }).success, false);
-  assert.equal(serviceRequestInputSchema.safeParse({ ...validInput, employeeCount: "" }).success, false);
+  assert.equal(serviceRequestInputSchema.safeParse({
+    contactName: "مسؤول المشروع", preferredContact: "phone", contactValue: "+966 55 123 4567",
+    requestedService: "إدارة الفعاليات", serviceDetails: "تنظيم فعالية مؤسسية",
+  }).success, true);
+  assert.equal(serviceRequestInputSchema.safeParse({ ...validInput, contactName: " " }).success, false);
+  assert.equal(serviceRequestInputSchema.safeParse({ ...validInput, contactValue: "not-an-email" }).success, false);
+  assert.equal(serviceRequestInputSchema.safeParse({ ...validInput, preferredContact: "fax" }).success, false);
+  assert.equal(serviceRequestInputSchema.safeParse({ ...validInput, preferredContact: "phone", contactValue: "not-a-number" }).success, false);
   assert.equal(serviceRequestInputSchema.safeParse({ ...validInput, requestedService: "خدمة أخرى", serviceDetails: "" }).success, false);
   assert.equal(serviceRequestStatusSchema.safeParse("in_progress").success, true);
   assert.equal(serviceRequestStatusSchema.safeParse("deleted").success, false);
@@ -62,7 +59,8 @@ test("inserts a request and records notification failure without leaking provide
     throw new Error("provider error: contact@example.com");
   });
 
-  assert.equal(inserted?.unifiedNationalNumber, validInput.unifiedNationalNumber);
+  assert.equal(inserted?.contactName, validInput.contactName);
+  assert.equal(inserted?.contactValue, validInput.contactValue);
   assert.deepEqual(result, { id: 17, notificationSent: false });
   assert.deepEqual(updates, [
     { status: "pending", error: null },

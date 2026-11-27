@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("public site shows the approved profile, partners, WhatsApp and complete service form", async ({ page, request }) => {
+test("public site shows the approved profile, partners, WhatsApp and short project inquiry form", async ({ page, request }) => {
   for (const path of ["/api/admin/site-content", "/api/admin/service-requests", "/api/admin/service-request-settings"]) {
     expect((await request.get(path)).status()).toBe(401);
   }
@@ -19,27 +19,30 @@ test("public site shows the approved profile, partners, WhatsApp and complete se
   await page.getByRole("button", { name: "إرسال طلب الخدمة" }).click();
   await expect(page.getByRole("alert")).toContainText("يرجى مراجعة الحقول");
   const fields = {
+    contactName: "مسؤول اختبار آلي",
     companyName: "منشأة اختبار آلي أندر سكوب",
-    tradeName: "اختبار التكامل فقط",
-    unifiedNationalNumber: "7000000000",
-    commercialRegisterNumber: "1000000000",
-    entityType: "مؤسسة",
-    businessActivity: "اختبار آلي",
-    city: "الخبر",
-    nationalAddress: "عنوان اختباري غير حقيقي",
-    employeeCount: "5",
-    email: "underscope-test@example.com",
-    phone: "0130000000",
-    serviceDetails: "سجل اختبار مؤقت يُحذف بعد التحقق",
+    contactValue: "underscope-test@example.com",
+    serviceDetails: "استفسار اختبار مؤقت للتحقق من إرسال النموذج.",
   };
   for (const [name, value] of Object.entries(fields)) await page.locator(`[name="${name}"]`).fill(value);
   await page.locator('[name="requestedService"]').selectOption({ label: "الإدارة المالية" });
+  let submittedData: Record<string, unknown> | undefined;
+  await page.route("**/api/service-requests", async (route) => {
+    submittedData = route.request().postDataJSON();
+    await route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({ id: 910002 }) });
+  });
   const responsePromise = page.waitForResponse((response) => response.url().endsWith("/api/service-requests") && response.request().method() === "POST");
   await page.getByRole("button", { name: "إرسال طلب الخدمة" }).click();
   const response = await responsePromise;
   expect(response.status()).toBe(201);
-  const created = await response.json();
-  console.log(`SYNTHETIC_SERVICE_REQUEST_ID=${created.id}`);
+  expect(submittedData).toMatchObject({
+    contactName: fields.contactName,
+    companyName: fields.companyName,
+    contactValue: fields.contactValue,
+    preferredContact: "email",
+    requestedService: "الإدارة المالية",
+  });
+  expect(submittedData).not.toHaveProperty("unifiedNationalNumber");
   await expect(page.getByRole("status")).toContainText("وصل طلبك بنجاح");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
@@ -48,7 +51,8 @@ test("content editor, private inbox and notification settings work with authenti
   let content = await (await request.get("/api/site-content")).json();
   let settings = { notificationEmail: "", fromEmail: "", siteUrl: "" };
   let serviceRequest = {
-    id: 910001, companyName: "منشأة اختبار الإدارة", tradeName: "اختبار الإدارة", city: "الخبر",
+    id: 910001, contactName: "مسؤول اختبار الإدارة", preferredContact: "email", contactValue: "admin-test@example.com",
+    companyName: "منشأة اختبار الإدارة", tradeName: "اختبار الإدارة", city: "الخبر",
     entityType: "مؤسسة", businessActivity: "خدمات", unifiedNationalNumber: "7000000000",
     commercialRegisterNumber: "1000000000", nationalAddress: "عنوان اختباري",
     employeeCount: 12, email: "admin-test@example.com", phone: "0130000000",
@@ -87,7 +91,7 @@ test("content editor, private inbox and notification settings work with authenti
   await page.reload();
   await expect(page.locator('input[value="7055587683"]')).toHaveCount(1);
   await page.getByRole("button", { name: "طلبات الخدمة" }).click();
-  await expect(page.getByRole("heading", { name: "منشأة اختبار الإدارة" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "مسؤول اختبار الإدارة" })).toBeVisible();
   await page.getByRole("combobox", { name: "حالة الطلب" }).selectOption("in_progress");
   await expect(page.getByRole("combobox", { name: "حالة الطلب" })).toHaveValue("in_progress");
   await page.getByRole("button", { name: "إرسال تنبيه بالبريد" }).click();

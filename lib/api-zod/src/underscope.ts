@@ -159,29 +159,45 @@ export const underScopeContentSchema = z.object({
 export type UnderScopeContent = z.infer<typeof underScopeContentSchema>;
 
 export const serviceRequestInputSchema = z.object({
-  companyName: z.string().trim().min(2).max(160),
-  tradeName: z.string().trim().min(2).max(160),
-  unifiedNationalNumber: z.string().trim().regex(/^\d{10}$/, "أدخل الرقم الوطني الموحد المكوّن من 10 أرقام"),
-  commercialRegisterNumber: z.string().trim().regex(/^\d{5,20}$/, "أدخل رقم سجل تجاري صحيحًا"),
-  entityType: z.string().trim().min(2).max(100),
-  businessActivity: z.string().trim().min(2).max(240),
-  city: z.string().trim().min(2).max(100),
-  nationalAddress: z.string().trim().min(4).max(300),
+  contactName: z.string().trim().min(2).max(160),
+  companyName: z.string().trim().max(160).optional(),
+  tradeName: z.string().trim().max(160).optional(),
+  unifiedNationalNumber: z.string().trim().regex(/^\d{10}$/, "أدخل الرقم الوطني الموحد المكوّن من 10 أرقام").optional(),
+  commercialRegisterNumber: z.string().trim().regex(/^\d{5,20}$/, "أدخل رقم سجل تجاري صحيحًا").optional(),
+  entityType: z.string().trim().max(100).optional(),
+  businessActivity: z.string().trim().max(240).optional(),
+  city: z.string().trim().max(100).optional(),
+  nationalAddress: z.string().trim().max(300).optional(),
   employeeCount: z.preprocess(
     (value) => typeof value === "string" && value.trim() === "" ? undefined : value,
-    z.coerce.number().int().min(0).max(100000),
-  ),
-  email: z.string().trim().email().max(254),
+    z.coerce.number().int().min(0).max(100000).optional(),
+  ).optional(),
+  email: z.string().trim().email().max(254).optional(),
   phone: z.string().trim()
     .regex(/^\+?[\d\s().-]+$/, "أدخل رقم تواصل صحيحًا")
     .refine((value) => {
       const digits = value.replace(/\D/g, "").length;
       return digits >= 7 && digits <= 15;
-    }, "أدخل رقم تواصل من 7 إلى 15 رقمًا"),
+    }, "أدخل رقم تواصل من 7 إلى 15 رقمًا").optional(),
+  preferredContact: z.enum(["email", "phone"]),
+  contactValue: z.string().trim().min(3).max(254),
   requestedService: z.string().trim().min(2).max(160),
-  serviceDetails: z.string().trim().max(1200).optional().default(""),
+  serviceDetails: z.string().trim().min(2).max(1200),
   website: z.string().max(200).optional().default(""),
 }).superRefine((input, context) => {
+  if (input.companyName && input.companyName.length < 2) {
+    context.addIssue({ code: "custom", path: ["companyName"], message: "أدخل اسم المنشأة بشكل صحيح" });
+  }
+  if (input.preferredContact === "email" && !z.string().email().safeParse(input.contactValue).success) {
+    context.addIssue({ code: "custom", path: ["contactValue"], message: "أدخل بريدًا إلكترونيًا صحيحًا" });
+  }
+  if (input.preferredContact === "phone") {
+    const phone = input.contactValue;
+    const digits = phone.replace(/\D/g, "").length;
+    if (!/^\+?[\d\s().-]+$/.test(phone) || digits < 7 || digits > 15) {
+      context.addIssue({ code: "custom", path: ["contactValue"], message: "أدخل رقم تواصل من 7 إلى 15 رقمًا" });
+    }
+  }
   if (input.requestedService === "خدمة أخرى" && input.serviceDetails.trim().length < 2) {
     context.addIssue({ code: "custom", path: ["serviceDetails"], message: "اكتب الخدمة الأخرى المطلوبة" });
   }
@@ -197,6 +213,20 @@ export type ServiceRequestNotificationStatus = z.infer<typeof serviceRequestNoti
 
 export type ServiceRequestRecord = Omit<ServiceRequestInput, "website"> & {
   id: number;
+  contactName: string | null;
+  preferredContact: "email" | "phone" | null;
+  contactValue: string | null;
+  companyName: string | null;
+  tradeName: string | null;
+  unifiedNationalNumber: string | null;
+  commercialRegisterNumber: string | null;
+  entityType: string | null;
+  businessActivity: string | null;
+  city: string | null;
+  nationalAddress: string | null;
+  employeeCount: number | null;
+  email: string | null;
+  phone: string | null;
   status: ServiceRequestStatus;
   notificationStatus: ServiceRequestNotificationStatus;
   notificationError: string | null;
@@ -414,8 +444,8 @@ export const DEFAULT_UNDERSCOPE_CONTENT: UnderScopeContent = {
   },
   serviceRequest: {
     sectionLabel: "طلب خدمة",
-    title: "دعنا نعرف احتياج منشأتك",
-    description: "أرسل بيانات المنشأة والخدمة المطلوبة، وسيتواصل معك فريق أندر سكوب.",
+    title: "حدّثنا عن مشروعك",
+    description: "اختر الخدمة، واكتب نبذة عن مشروعك وطريقة التواصل المناسبة لك.",
     serviceOptions: [
       "إدارة سلاسل الإمداد والتوريد",
       "النقل والخدمات اللوجستية",
