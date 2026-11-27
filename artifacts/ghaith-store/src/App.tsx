@@ -7,7 +7,6 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import NotFound from '@/pages/not-found';
 import { Route, Switch, useLocation, useRoute, Router as WouterRouter, Link } from 'wouter';
 import brandLogo from '@assets/WhatsApp_Image_2026-09-12_at_4.37.36_PM_1789220265926.jpeg';
-import transparentBrandLogo from '@assets/ghayth-logo-transparent.png';
 import { downloadOrderInvoicePdf } from '@/lib/order-invoice-pdf';
 import { calculateInclusiveVat, INVOICE_TAX_LABELS } from '@workspace/invoice-tax';
 import { HomeBanner } from '@/components/home-banner';
@@ -171,10 +170,10 @@ function ProfessionalInvoiceModal({ order, onClose }: { order: CustomerOrder; on
     <section role="dialog" aria-modal="true" aria-label={`فاتورة الطلب ${order.id}`} className="max-h-[92dvh] w-full max-w-xl overflow-y-auto rounded-[2rem] bg-[hsl(var(--card))] shadow-2xl">
       <header className="relative overflow-hidden bg-[hsl(var(--primary))] px-6 py-7 text-[hsl(var(--primary-foreground))] sm:px-8">
         <div className="absolute -left-10 -top-8 h-32 w-32 rounded-full border border-[hsl(var(--accent)/.4)]" />
-        <div className="relative flex items-start justify-between gap-4"><div><p className="font-arabic text-xs font-bold text-[hsl(var(--accent))]">GHAYTH</p><h2 className="mt-2 font-arabic text-2xl font-extrabold">فاتورة مبيعات</h2><p className="mt-2 font-arabic text-xs text-[hsl(var(--primary-foreground)/.72)]">طلب رقم #{order.id} · {new Date(order.createdAt).toLocaleDateString('ar-SA-u-ca-gregory')}</p></div><button type="button" onClick={onClose} aria-label="إغلاق الفاتورة" className="focus-ring rounded-full border border-[hsl(var(--primary-foreground)/.3)] p-2 text-[hsl(var(--primary-foreground))]"><X className="h-4 w-4" /></button></div>
+        <div className="relative flex items-start justify-between gap-4"><div><p className="font-arabic text-xs font-bold text-[hsl(var(--accent))]">UNDER SCOPE</p><h2 className="mt-2 font-arabic text-2xl font-extrabold">فاتورة مبيعات</h2><p className="mt-2 font-arabic text-xs text-[hsl(var(--primary-foreground)/.72)]">طلب رقم #{order.id} · {new Date(order.createdAt).toLocaleDateString('ar-SA-u-ca-gregory')}</p></div><button type="button" onClick={onClose} aria-label="إغلاق الفاتورة" className="focus-ring rounded-full border border-[hsl(var(--primary-foreground)/.3)] p-2 text-[hsl(var(--primary-foreground))]"><X className="h-4 w-4" /></button></div>
       </header>
       <div className="p-6 sm:p-8">
-        <div className="grid gap-3 sm:grid-cols-2"><div className="rounded-2xl bg-[hsl(var(--muted))] p-4"><p className="font-arabic text-[10px] font-bold text-[hsl(var(--muted-foreground))]">الفاتورة إلى</p><p className="mt-2 font-arabic text-sm font-extrabold text-[hsl(var(--primary))]">{order.customerName || 'عميل غيث'}</p><p className="mt-1 font-sans text-xs text-[hsl(var(--muted-foreground))]">{order.customerPhone || '—'}</p>{order.customerCity && <p className="mt-2 font-arabic text-[10px] leading-5 text-[hsl(var(--muted-foreground))]">{order.customerCity} · {order.customerAddress}</p>}</div><div className="rounded-2xl border border-[hsl(var(--border))] p-4"><p className="font-arabic text-[10px] font-bold text-[hsl(var(--muted-foreground))]">حالة الطلب</p><div className="mt-2 flex flex-wrap gap-2"><span className="rounded-full bg-[hsl(var(--muted))] px-3 py-1.5 font-arabic text-[10px] font-bold text-[hsl(var(--primary))]">{order.status}</span><span className={`rounded-full px-3 py-1.5 font-arabic text-[10px] font-bold ${order.paymentStatus === 'مدفوع' ? 'bg-green-50 text-green-700' : 'bg-amber-50 text-amber-700'}`}>{order.paymentStatus}</span></div></div></div>
+        <div className="grid gap-3 sm:grid-cols-2"><div className="rounded-2xl bg-[hsl(var(--muted))] p-4"><p className="font-arabic text-[10px] font-bold text-[hsl(var(--muted-foreground))]">الفاتورة إلى</p><p className="mt-2 font-arabic text-sm font-extrabold text-[hsl(var(--primary))]">{order.customerName || 'عميل'}</p><p className="mt-1 font-sans text-xs text-[hsl(var(--muted-foreground))]">{order.customerPhone || '—'}</p>{order.customerCity && <p className="mt-2 font-arabic text-[10px] leading-5 text-[hsl(var(--muted-foreground))]">{order.customerCity} · {order.customerAddress}</p>}</div><div className="rounded-2xl border border-[hsl(var(--border))] p-4"><p className="font-arabic text-[10px] font-bold text-[hsl(var(--muted-foreground))]">حالة الطلب</p><div className="mt-2 flex flex-wrap gap-2"><span className="rounded-full bg-[hsl(var(--muted))] px-3 py-1.5 font-arabic text-[10px] font-bold text-[hsl(var(--primary))]">{order.status}</span><span className={`rounded-full px-3 py-1.5 font-arabic text-[10px] font-bold ${order.paymentStatus === 'مدفوع' ? 'bg-green-50 text-green-700' : 'bg-amber-50 text-amber-700'}`}>{order.paymentStatus}</span></div></div></div>
         <div className="mt-6 overflow-hidden rounded-2xl border border-[hsl(var(--border))]"><div className="grid grid-cols-[1fr_auto_auto] gap-3 bg-[hsl(var(--muted))] px-4 py-3 font-arabic text-[10px] font-bold text-[hsl(var(--muted-foreground))]"><span>الصنف</span><span>الكمية</span><span>الإجمالي</span></div>{order.items.map((item) => <div key={`${item.productId}-${item.productName}`} className="grid grid-cols-[1fr_auto_auto] items-center gap-3 border-t border-[hsl(var(--border))] px-4 py-4"><span className="font-arabic text-xs font-bold text-[hsl(var(--primary))]">{item.productName}</span><span className="font-arabic text-xs text-[hsl(var(--muted-foreground))]">× {item.quantity}</span><strong className="font-arabic text-xs text-[hsl(var(--primary))]">{formatPrice(Number(item.unitPrice) * item.quantity)}</strong></div>)}</div>
         {order.subtotal !== undefined && (
           <div className="mt-5 space-y-2 px-5">
@@ -202,10 +201,8 @@ function scrollToSection(id: string) {
 }
 
 function Logo({ inverse = false }: { inverse?: boolean }) {
-  if (inverse) {
-    return <img src={transparentBrandLogo} alt="شعار غيث" className="h-20 w-auto max-w-[220px] object-contain" />;
-  }
-  return <img src={transparentBrandLogo} alt="شعار غيث" className="h-16 w-auto max-w-[200px] object-contain sm:h-20 sm:max-w-[240px]" />;
+  const dimensions = inverse ? 'h-[100px] w-[150px]' : 'h-[72px] w-[108px] sm:h-20 sm:w-[120px]';
+  return <img src="/underscope-logo.jpg" alt="شعار أندر سكوب" className={`${dimensions} rounded-lg bg-[#30231E] object-cover`} />;
 }
 
 export function ProductVisual({ product }: { product: Product }) {
@@ -349,7 +346,7 @@ function CartDrawer({ lines, open, onClose, onChangeQuantity, onCheckout, authen
 
   return (
     <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label="سلة التسوق">
-      <button type="button" aria-label="إغلاق السلة" data-testid="button-cart-backdrop" onClick={onClose} className="cart-backdrop absolute inset-0 cursor-default bg-[hsl(213_58%_8%/.5)] backdrop-blur-[2px]" />
+      <button type="button" aria-label="إغلاق السلة" data-testid="button-cart-backdrop" onClick={onClose} className="cart-backdrop absolute inset-0 cursor-default bg-[hsl(214_41%_10%/.5)] backdrop-blur-[2px]" />
       <aside className="cart-drawer absolute right-0 top-0 flex h-dvh min-h-0 w-full max-w-[430px] flex-col bg-[hsl(var(--card))] p-6 shadow-2xl sm:p-8" dir="rtl">
         <div className="flex shrink-0 items-center justify-between border-b border-[hsl(var(--border))] pb-5">
           <div>
@@ -1435,17 +1432,17 @@ function AdminLogin({ onSuccess }: { onSuccess: () => void }) {
 
   return (
     <main className="admin-shell flex min-h-[100dvh] items-center justify-center p-5" dir="rtl">
-      <section className="w-full max-w-md overflow-hidden rounded-[2rem] border border-[hsl(var(--border))] bg-[hsl(var(--card))] shadow-[0_30px_100px_hsl(213_58%_10%/.18)]">
-        <div className="bg-[hsl(var(--primary))] p-8 text-[hsl(var(--primary-foreground))]">
+      <section className="w-full max-w-md overflow-hidden rounded-[2rem] border border-[hsl(var(--border))] bg-[hsl(var(--card))] shadow-[0_30px_100px_hsl(214_41%_16%/.18)]">
+        <div className="bg-[#30231E] p-8 text-[hsl(var(--primary-foreground))]">
           <Logo inverse />
-          <p className="mt-7 font-arabic text-xs leading-7 text-[hsl(var(--primary-foreground)/.75)]">مساحة إدارة خاصة بمتجر غيث. سجّل الدخول لمتابعة المتجر والمنتجات والطلبات.</p>
+          <p className="mt-7 font-arabic text-xs leading-7 text-[hsl(var(--primary-foreground)/.75)]">مساحة إدارة خاصة بأندر سكوب. سجّل الدخول للوصول إلى لوحة الإدارة.</p>
         </div>
         <form onSubmit={submit} className="space-y-5 p-8">
           <div><label className="mb-2 block font-arabic text-xs font-bold text-[hsl(var(--primary))]">اسم المستخدم</label><input required autoComplete="username" value={username} onChange={(event) => setUsername(event.target.value)} className="focus-ring w-full rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-4 py-3 font-arabic text-sm outline-none" /></div>
           <div><label className="mb-2 block font-arabic text-xs font-bold text-[hsl(var(--primary))]">كلمة المرور</label><input required type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} className="focus-ring w-full rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-4 py-3 font-arabic text-sm outline-none" /></div>
           {error && <p className="rounded-xl bg-red-50 px-4 py-3 font-arabic text-xs text-red-700" role="alert">{error}</p>}
-          <button disabled={loading} type="submit" data-testid="button-admin-login" className="focus-ring flex w-full items-center justify-center gap-2 rounded-xl bg-[hsl(var(--primary))] py-3.5 font-arabic text-sm font-bold text-[hsl(var(--primary-foreground))] transition hover:bg-[hsl(213_58%_20%)] disabled:opacity-60"><LayoutDashboard className="h-4 w-4" />{loading ? 'جارٍ التحقق...' : 'دخول لوحة التحكم'}</button>
-          <a href="/" className="block text-center font-arabic text-xs font-semibold text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--primary))]">العودة إلى المتجر</a>
+           <button disabled={loading} type="submit" data-testid="button-admin-login" className="focus-ring flex w-full items-center justify-center gap-2 rounded-xl bg-[hsl(var(--primary))] py-3.5 font-arabic text-sm font-bold text-[hsl(var(--primary-foreground))] transition hover:bg-[hsl(214_41%_12%)] disabled:opacity-60"><LayoutDashboard className="h-4 w-4" />{loading ? 'جارٍ التحقق...' : 'دخول لوحة التحكم'}</button>
+           <a href="/" className="block text-center font-arabic text-xs font-semibold text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--primary))]">العودة إلى الموقع</a>
         </form>
       </section>
     </main>
@@ -1712,11 +1709,11 @@ function AdminDashboard({ onLogout }: { onLogout: () => void }) {
   return (
     <div className="admin-shell min-h-[100dvh] w-full max-w-full overflow-x-hidden bg-[hsl(var(--background))]" dir="rtl">
       <header className="border-b border-[hsl(var(--border))] bg-[hsl(var(--card))]">
-        <div className="mx-auto flex w-full max-w-7xl items-center justify-between gap-4 px-5 py-4 sm:px-8"><Logo /><div className="flex items-center gap-3"><a href="/" className="font-arabic text-xs text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--primary))]">عرض المتجر</a><button type="button" onClick={logout} className="focus-ring flex items-center gap-2 rounded-xl border border-[hsl(var(--border))] px-3 py-2 font-arabic text-xs font-bold text-[hsl(var(--primary))] hover:bg-[hsl(var(--muted))]"><LogOut className="h-4 w-4" />خروج</button></div></div>
+        <div className="mx-auto flex w-full max-w-7xl items-center justify-between gap-4 px-5 py-4 sm:px-8"><Logo /><div className="flex items-center gap-3"><a href="/" className="font-arabic text-xs text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--primary))]">عرض الموقع</a><button type="button" onClick={logout} className="focus-ring flex items-center gap-2 rounded-xl border border-[hsl(var(--border))] px-3 py-2 font-arabic text-xs font-bold text-[hsl(var(--primary))] hover:bg-[hsl(var(--muted))]"><LogOut className="h-4 w-4" />خروج</button></div></div>
       </header>
       <div className="mx-auto grid w-full max-w-7xl gap-6 px-5 py-7 sm:px-8 lg:grid-cols-[220px_1fr]">
         <aside className="w-full min-w-0 max-w-full overflow-hidden rounded-2xl bg-[hsl(var(--primary))] p-3 text-[hsl(var(--primary-foreground))] lg:min-h-[640px]">
-          <div className="px-4 py-5"><p className="font-arabic text-xs text-[hsl(var(--accent))]">لوحة المتجر</p><h1 className="mt-2 font-arabic text-lg font-bold">إدارة غيث</h1></div>
+           <div className="px-4 py-5"><p className="font-arabic text-xs text-[hsl(var(--accent))]">لوحة الإدارة</p><h1 className="mt-2 font-arabic text-lg font-bold">أندر سكوب</h1></div>
           <nav className="flex flex-wrap gap-2 lg:flex-col lg:flex-nowrap">{navigation.map(({ id, label, icon: Icon }) => <button key={id} type="button" onClick={() => setTab(id)} className={`focus-ring flex shrink-0 items-center gap-3 rounded-xl px-4 py-3 text-right font-arabic text-xs font-semibold transition ${tab === id ? 'bg-[hsl(var(--primary-foreground))] text-[hsl(var(--primary))]' : 'text-[hsl(var(--primary-foreground)/.75)] hover:bg-[hsl(var(--primary-foreground)/.12)]'}`}><Icon className="h-4 w-4" />{label}</button>)}</nav>
         </aside>
         <main className="w-full min-w-0 max-w-full overflow-hidden">

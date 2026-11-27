@@ -72,20 +72,20 @@ function buildInvoicePage(order: OrderInvoice, items: OrderInvoice["items"], pag
   if (!context) throw new Error("تعذر تجهيز صفحة الفاتورة");
   context.scale(RENDER_SCALE, RENDER_SCALE);
 
-  const purple = "#10233A";
-  const deepPurple = "#09182A";
-  const gold = "#C9A25E";
-  const ink = "#122238";
-  const muted = "#667180";
-  const border = "#E2D9C9";
-  const soft = "#F8F5EE";
+  const navy = "#18273A";
+  const deepNavy = "#111D2C";
+  const gold = "#B69962";
+  const ink = "#30231E";
+  const muted = "#776B60";
+  const border = "#DED2C3";
+  const soft = "#F3EBE1";
   const paid = order.paymentStatus === "مدفوع";
   const { totalBeforeTax, vatAmount } = calculateInclusiveVat(order.total);
 
   context.fillStyle = "#FFFFFF";
   context.fillRect(0, 0, PAGE_WIDTH, PAGE_HEIGHT);
 
-  context.fillStyle = purple;
+  context.fillStyle = navy;
   context.fillRect(0, 0, PAGE_WIDTH, 236);
   context.fillStyle = gold;
   context.fillRect(0, 226, PAGE_WIDTH, 10);
@@ -104,17 +104,17 @@ function buildInvoicePage(order: OrderInvoice, items: OrderInvoice["items"], pag
   context.ellipse(1080, 92, 8, 18, Math.PI / 4, 0, Math.PI * 2);
   context.fill();
 
-  context.fillStyle = "#FFFFFF";
+  context.fillStyle = "#F3EBE1";
   context.font = `700 42px ${FONT_STACK}`;
-  text(context, "غيث", 1015, 88);
-  context.fillStyle = "#EBDDF0";
+  text(context, "أندر سكوب", 1015, 88);
+  context.fillStyle = "#B69962";
   context.font = `500 17px ${FONT_STACK}`;
-  text(context, "GHAYTH", 1015, 122);
+  text(context, "UNDER SCOPE", 1015, 122);
 
-  context.fillStyle = "#FFFFFF";
+  context.fillStyle = "#F3EBE1";
   context.font = `700 40px ${FONT_STACK}`;
   text(context, pageNumber === 1 ? "فاتورة مبيعات" : "فاتورة مبيعات — متابعة", 130, 90, "left");
-  context.fillStyle = "#EBDDF0";
+  context.fillStyle = "#B69962";
   context.font = `500 20px ${FONT_STACK}`;
   text(context, `INV-${String(order.id).padStart(5, "0")}`, 130, 126, "left");
 
@@ -132,7 +132,7 @@ function buildInvoicePage(order: OrderInvoice, items: OrderInvoice["items"], pag
   text(context, "الفاتورة إلى", 1080, 426);
   context.fillStyle = ink;
   context.font = `700 26px ${FONT_STACK}`;
-  text(context, order.customerName || "عميل غيث", 1080, 464);
+  text(context, order.customerName || "عميل", 1080, 464);
   context.fillStyle = muted;
   context.font = `500 19px ${FONT_STACK}`;
   text(context, order.customerPhone || "—", 1080, 495);
@@ -146,7 +146,7 @@ function buildInvoicePage(order: OrderInvoice, items: OrderInvoice["items"], pag
   text(context, paid ? "● مدفوع" : `● ${order.paymentStatus}`, 245, 455, "center");
 
   const tableTop = 564;
-  context.fillStyle = deepPurple;
+  context.fillStyle = deepNavy;
   roundRect(context, 80, tableTop, 1080, 64, 14);
   context.fillStyle = "#FFFFFF";
   context.font = `700 19px ${FONT_STACK}`;
@@ -158,7 +158,7 @@ function buildInvoicePage(order: OrderInvoice, items: OrderInvoice["items"], pag
   const rowHeight = 72;
   items.forEach((item, index) => {
     const rowTop = tableTop + 64 + index * rowHeight;
-    context.fillStyle = index % 2 === 0 ? "#FCFBFC" : soft;
+    context.fillStyle = index % 2 === 0 ? "#F8F5EF" : soft;
     context.fillRect(80, rowTop, 1080, rowHeight);
     context.strokeStyle = border;
     context.lineWidth = 1;
@@ -222,7 +222,7 @@ function buildInvoicePage(order: OrderInvoice, items: OrderInvoice["items"], pag
     text(context, price(vatAmount), 700, yOffset);
     yOffset += 40;
 
-    context.fillStyle = purple;
+      context.fillStyle = navy;
     context.font = `700 23px ${FONT_STACK}`;
     text(context, INVOICE_TAX_LABELS.afterTax, 1105, yOffset);
     context.font = `700 42px ${FONT_STACK}`;
@@ -241,12 +241,12 @@ function buildInvoicePage(order: OrderInvoice, items: OrderInvoice["items"], pag
   context.moveTo(80, 1590);
   context.lineTo(1160, 1590);
   context.stroke();
-  context.fillStyle = purple;
+  context.fillStyle = navy;
   context.font = `700 21px ${FONT_STACK}`;
-  text(context, "شكراً لاختياركم غيث", 1120, 1642);
+  text(context, "شكراً لتعاملكم مع أندر سكوب", 1120, 1642);
   context.fillStyle = muted;
   context.font = `500 17px ${FONT_STACK}`;
-  text(context, "هذه فاتورة إلكترونية صادرة من متجر غيث", 1120, 1680);
+  text(context, "فاتورة إلكترونية صادرة عن أندر سكوب", 1120, 1680);
   text(context, `صفحة ${pageNumber} من ${pageCount}`, 120, 1660, "left");
 
   return canvas;
@@ -334,7 +334,7 @@ export async function downloadOrderInvoicePdf(order: OrderInvoice) {
   const url = URL.createObjectURL(pdf);
   const link = document.createElement("a");
   link.href = url;
-  link.download = `ghayth-invoice-${order.id}.pdf`;
+  link.download = `underscope-invoice-${order.id}.pdf`;
   document.body.appendChild(link);
   link.click();
   link.remove();

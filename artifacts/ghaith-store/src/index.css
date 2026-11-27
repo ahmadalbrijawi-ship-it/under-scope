@@ -34,61 +34,61 @@
 }
 
 :root {
-  --background: 40 33% 98%;
-  --foreground: 217 50% 22%;
+  --background: 33 43% 92%;
+  --foreground: 214 41% 16%;
   
-  --card: 0 0% 100%;
-  --card-foreground: 217 50% 22%;
-  --card-border: 42 20% 90%;
+  --card: 36 43% 97%;
+  --card-foreground: 214 41% 16%;
+  --card-border: 30 23% 84%;
   
-  --popover: 0 0% 100%;
-  --popover-foreground: 217 50% 22%;
+  --popover: 36 43% 97%;
+  --popover-foreground: 214 41% 16%;
   
-  --primary: 217 50% 22%;
-  --primary-foreground: 40 33% 98%;
+  --primary: 214 41% 16%;
+  --primary-foreground: 33 43% 92%;
   
-  --secondary: 42 20% 93%;
-  --secondary-foreground: 217 50% 22%;
+  --secondary: 34 27% 87%;
+  --secondary-foreground: 214 41% 16%;
   
-  --muted: 42 15% 94%;
-  --muted-foreground: 215 20% 45%;
+  --muted: 33 23% 88%;
+  --muted-foreground: 17 12% 42%;
   
-  --accent: 45 90% 50%;
-  --accent-foreground: 217 50% 22%;
+  --accent: 39 37% 55%;
+  --accent-foreground: 214 41% 16%;
   
   --destructive: 0 65% 50%;
   --destructive-foreground: 0 0% 100%;
   
-  --border: 42 20% 88%;
-  --input: 42 20% 88%;
-  --ring: 45 90% 50%;
+  --border: 30 23% 83%;
+  --input: 30 23% 83%;
+  --ring: 39 37% 55%;
   
   --radius: 1.25rem;
   
-  --app-font-sans: 'Noto Kufi Arabic', 'DM Sans', sans-serif;
+  --app-font-sans: 'TT Commons Pro', 'Noto Kufi Arabic', 'DM Sans', sans-serif;
   --app-font-serif: 'Playfair Display', serif;
   --app-font-mono: 'DM Sans', sans-serif;
 }
 
 .dark {
-  --background: 215 65% 8%;
-  --foreground: 40 33% 98%;
-  --card: 215 60% 11%;
-  --card-foreground: 40 33% 98%;
-  --card-border: 215 30% 20%;
-  --popover: 215 60% 11%;
-  --popover-foreground: 40 33% 98%;
-  --primary: 46 65% 52%;
-  --primary-foreground: 215 70% 10%;
-  --secondary: 215 30% 18%;
-  --secondary-foreground: 40 33% 98%;
-  --muted: 215 30% 15%;
-  --muted-foreground: 42 15% 65%;
-  --accent: 46 65% 52%;
-  --accent-foreground: 215 70% 10%;
-  --border: 215 30% 20%;
-  --input: 215 30% 20%;
-  --ring: 46 65% 52%;
+  --background: 17 20% 9%;
+  --foreground: 33 43% 92%;
+  --card: 17 18% 13%;
+  --card-foreground: 33 43% 92%;
+  --card-border: 17 14% 24%;
+  --popover: 17 18% 13%;
+  --popover-foreground: 33 43% 92%;
+  --primary: 39 37% 55%;
+  --primary-foreground: 214 41% 16%;
+  --secondary: 17 14% 20%;
+  --secondary-foreground: 33 43% 92%;
+  --muted: 17 14% 17%;
+  --muted-foreground: 33 20% 67%;
+  --accent: 39 37% 55%;
+  --accent-foreground: 214 41% 16%;
+  --border: 17 14% 24%;
+  --input: 17 14% 24%;
+  --ring: 39 37% 55%;
 }
 
 @layer base {
