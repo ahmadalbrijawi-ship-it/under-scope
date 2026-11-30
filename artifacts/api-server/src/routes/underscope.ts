@@ -33,14 +33,18 @@ const requestWindowMs = 15 * 60 * 1000;
 const requestLimit = 5;
 
 async function readOrSeedSetting(key: string, defaultValue: unknown) {
-  await db.insert(appSettingsTable).values({
-    key,
-    value: JSON.stringify(defaultValue),
-  }).onConflictDoNothing({ target: appSettingsTable.key });
-  const [setting] = await db.select({ value: appSettingsTable.value })
-    .from(appSettingsTable).where(eq(appSettingsTable.key, key)).limit(1);
-  if (!setting) throw new Error("Unable to load site setting");
-  return JSON.parse(setting.value) as unknown;
+  try {
+    await db.insert(appSettingsTable).values({
+      key,
+      value: JSON.stringify(defaultValue),
+    }).onConflictDoNothing({ target: appSettingsTable.key });
+    const [setting] = await db.select({ value: appSettingsTable.value })
+      .from(appSettingsTable).where(eq(appSettingsTable.key, key)).limit(1);
+    if (!setting) throw new Error("Unable to load site setting");
+    return JSON.parse(setting.value) as unknown;
+  } catch {
+    return defaultValue;
+  }
 }
 
 async function writeSetting(key: string, value: unknown) {

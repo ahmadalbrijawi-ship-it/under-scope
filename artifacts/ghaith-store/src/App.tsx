@@ -16,6 +16,7 @@ import { AdminCustomerDetailPage } from '@/pages/admin-customer-detail';
 import { UnderScopeAdmin } from '@/components/underscope-admin';
 import { UnderScopeSite } from '@/components/underscope-site';
 import type { ServiceRequestInput, ServiceRequestRecord, ServiceRequestSettings, UnderScopeContent } from '../../../lib/api-zod/src';
+import { DEFAULT_UNDERSCOPE_CONTENT } from '../../../lib/api-zod/src/underscope';
 
 declare global {
   interface Window {
@@ -202,7 +203,7 @@ function scrollToSection(id: string) {
 }
 
 function UnderScopePublicPage() {
-  const [content, setContent] = useState<UnderScopeContent | null>(null);
+  const [content, setContent] = useState<UnderScopeContent | null>(DEFAULT_UNDERSCOPE_CONTENT);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
