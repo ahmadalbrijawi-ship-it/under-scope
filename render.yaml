@@ -20,6 +20,9 @@ services:
         generateValue: true
       - key: PUBLIC_APP_URL
         value: https://underscope.sa
+    domains:
+      - underscope.sa
+      - www.underscope.sa
 
 databases:
   - name: under-scope-db
