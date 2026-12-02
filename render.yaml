@@ -3,6 +3,7 @@ services:
     name: under-scope-app
     runtime: node
     region: frankfurt
+    plan: free
     buildCommand: corepack enable && corepack prepare pnpm@10.26.1 --activate && pnpm install --frozen-lockfile && pnpm build
     startCommand: pnpm start
     initialDeployHook: pnpm db:push
@@ -25,4 +26,5 @@ databases:
     databaseName: underscope
     user: underscope
     region: frankfurt
+    plan: free
     ipAllowList: []
