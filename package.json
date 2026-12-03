@@ -11,6 +11,7 @@
     "start:api": "node --env-file-if-exists=.env scripts/run.mjs api:start",
     "preview:web": "node --env-file-if-exists=.env scripts/run.mjs web:preview",
     "db:push": "node --env-file-if-exists=.env scripts/run.mjs db:push",
+    "db:migrate": "node --env-file-if-exists=.env scripts/run.mjs db:migrate",
     "typecheck:libs": "tsc --build",
     "typecheck": "pnpm run typecheck:libs && pnpm -r --filter './artifacts/**' --if-present run typecheck",
     "test": "pnpm --filter @workspace/api-server test && pnpm --filter @workspace/ghaith-store test",
