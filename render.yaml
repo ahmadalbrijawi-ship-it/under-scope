@@ -5,7 +5,7 @@ services:
     region: frankfurt
     plan: free
     buildCommand: pnpm install --frozen-lockfile && pnpm build
-    startCommand: pnpm start
+    startCommand: pnpm db:migrate && pnpm start
     initialDeployHook: pnpm db:push
     envVars:
       - key: DATABASE_URL

@@ -15,6 +15,7 @@ import { ProductDetailPage } from '@/pages/product-detail';
 import { AdminCustomerDetailPage } from '@/pages/admin-customer-detail';
 import { UnderScopeAdmin } from '@/components/underscope-admin';
 import { UnderScopeSite } from '@/components/underscope-site';
+import UnderScopePortal from '@/pages/under-scope-portal';
 import type { ServiceRequestInput, ServiceRequestRecord, ServiceRequestSettings, UnderScopeContent } from '../../../lib/api-zod/src';
 import { DEFAULT_UNDERSCOPE_CONTENT } from '../../../lib/api-zod/src/underscope';
 
@@ -1821,6 +1822,8 @@ function Router() {
   return (
     <RoutedErrorBoundary>
       <Switch>
+        <Route path="/portal" component={UnderScopePortal} />
+        <Route path="/portal/*" component={UnderScopePortal} />
         <Route path="/admin" component={AdminPage} />
         <Route path="/admin/*" component={AdminPage} />
         <Route component={UnderScopePublicPage} />

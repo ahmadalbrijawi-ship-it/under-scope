@@ -5,6 +5,7 @@ const actions = {
   "web:dev": ["--filter", "@workspace/ghaith-store", "dev"],
   "web:preview": ["--filter", "@workspace/ghaith-store", "serve"],
   "db:push": ["--filter", "@workspace/db", "push"],
+  "db:migrate": ["--filter", "@workspace/db", "migrate"],
 };
 const action = process.argv[2];
 if (!actions[action]) throw new Error("Unknown command");

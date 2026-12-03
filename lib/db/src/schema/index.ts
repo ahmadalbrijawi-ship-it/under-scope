@@ -1,6 +1,7 @@
 import { createInsertSchema } from "drizzle-zod";
 import { date, index, integer, numeric, pgTable, serial, text, timestamp } from "drizzle-orm/pg-core";
 import { z } from "zod/v4";
+export * from "./under-scope.ts";
 
 export const companiesTable = pgTable("companies", {
   id: serial("id").primaryKey(),
