@@ -1,5 +1,5 @@
 import express, { Router, type IRouter, type NextFunction, type Request, type Response } from "express";
-import { and, desc, eq, gte, inArray, lte, ne, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, lte, ne, sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { z } from "zod/v4";
 import { db } from "@workspace/db";
@@ -19,6 +19,7 @@ import {
   supportRequestsTable,
 } from "@workspace/db/schema";
 import { logger } from "../lib/logger.ts";
+import { canDeleteContract, canDeletePortalUser, canUpdatePortalUser } from "../portal-management.ts";
 import {
   canApproveContract,
   canIssueContractForSignature,
@@ -488,10 +489,13 @@ router.get("/portal/contracts", requirePortalRoles("ceo", "client"), async (req,
     clientSignedAt: contractRequestsTable.clientSignedAt,
     approvedByName: contractRequestsTable.approvedByName,
     approvedAt: contractRequestsTable.approvedAt,
+    archivedAt: contractRequestsTable.archivedAt,
     createdAt: contractRequestsTable.createdAt,
   }).from(contractRequestsTable)
     .innerJoin(entitiesTable, eq(contractRequestsTable.entityId, entitiesTable.id))
-    .where(who.role === "client" ? eq(contractRequestsTable.entityId, who.entityId!) : undefined)
+    .where(who.role === "client"
+      ? and(eq(contractRequestsTable.entityId, who.entityId!), isNull(contractRequestsTable.archivedAt))
+      : undefined)
     .orderBy(desc(contractRequestsTable.createdAt));
   res.json(rows);
 });
@@ -572,8 +576,10 @@ router.patch("/portal/contracts/:id", requirePortalRoles("ceo"), async (req, res
     contractReviewed: z.literal(true).optional(),
     approvalName: z.string().trim().min(2).max(200).optional(),
     approvalConfirmed: z.literal(true).optional(),
+    archived: z.boolean().optional(),
     companyNote: z.string().trim().max(2000).optional(),
-  }).refine((value) => Object.keys(value).length > 0).safeParse(req.body);
+  }).refine((value) => Object.keys(value).length > 0
+    && (value.archived === undefined || Object.keys(value).length === 1)).safeParse(req.body);
   if (!Number.isSafeInteger(id) || id < 1 || issueResult(res, parsed)) {
     if (!res.headersSent) res.status(400).json({ error: "بيانات طلب العقد غير صالحة." });
     return;
@@ -583,6 +589,10 @@ router.patch("/portal/contracts/:id", requirePortalRoles("ceo"), async (req, res
     .from(contractRequestsTable).where(eq(contractRequestsTable.id, id)).limit(1);
   if (!existing) {
     res.status(404).json({ error: "طلب العقد غير موجود." });
+    return;
+  }
+  if (existing.archivedAt && parsed.data.archived !== false) {
+    res.status(409).json({ error: "استعد العقد من الأرشيف قبل تعديله." });
     return;
   }
   if (parsed.data.contractText !== undefined && existing.status !== "pending_review") {
@@ -634,19 +644,65 @@ router.patch("/portal/contracts/:id", requirePortalRoles("ceo"), async (req, res
       approvedByName: parsed.data.approvalName!,
       approvedAt: new Date(),
     } : {}),
+    ...(parsed.data.archived !== undefined ? {
+      archivedAt: parsed.data.archived ? new Date() : null,
+    } : {}),
     updatedAt: new Date(),
   };
   const [updated] = await db.transaction(async (tx) => {
     const [request] = await tx.update(contractRequestsTable).set(values)
       .where(eq(contractRequestsTable.id, id)).returning();
-    if (request) await recordAudit(tx, who, "updated", "contract_request", id, request.entityId, {
-      status: request.status,
-      approvedByName: request.approvedByName,
-    });
+    if (request) await recordAudit(
+      tx,
+      who,
+      parsed.data.archived === true ? "archived" : parsed.data.archived === false ? "restored" : "updated",
+      "contract_request",
+      id,
+      request.entityId,
+      { status: request.status, approvedByName: request.approvedByName },
+    );
     return [request];
   });
   if (!updated) throw new Error("Failed to update contract request");
   res.json(updated);
+});
+
+router.delete("/portal/contracts/:id", requirePortalRoles("ceo"), async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id) || id < 1) {
+    res.status(400).json({ error: "معرّف العقد غير صالح." });
+    return;
+  }
+  const [existing] = await db.select({
+    status: contractRequestsTable.status,
+    clientSignedAt: contractRequestsTable.clientSignedAt,
+    approvedAt: contractRequestsTable.approvedAt,
+    entityId: contractRequestsTable.entityId,
+  }).from(contractRequestsTable).where(eq(contractRequestsTable.id, id)).limit(1);
+  if (!existing) {
+    res.status(404).json({ error: "طلب العقد غير موجود." });
+    return;
+  }
+  if (!canDeleteContract(existing.status, existing.clientSignedAt, existing.approvedAt)) {
+    res.status(409).json({ error: "لا يمكن حذف عقد وُقّع أو اعتُمد؛ يمكنك أرشفته بدلًا من ذلك." });
+    return;
+  }
+  const who = actor(req);
+  const [deleted] = await db.transaction(async (tx) => {
+    const [request] = await tx.delete(contractRequestsTable).where(and(
+      eq(contractRequestsTable.id, id),
+      inArray(contractRequestsTable.status, ["pending_review", "rejected"]),
+      isNull(contractRequestsTable.clientSignedAt),
+      isNull(contractRequestsTable.approvedAt),
+    )).returning({ entityId: contractRequestsTable.entityId });
+    if (request) await recordAudit(tx, who, "deleted", "contract_request", id, request.entityId);
+    return [request];
+  });
+  if (!deleted) {
+    res.status(409).json({ error: "تغيرت حالة العقد؛ حدّث الصفحة قبل الحذف." });
+    return;
+  }
+  res.status(204).end();
 });
 
 router.get("/portal/users", requirePortalRoles("ceo"), async (_req, res) => {
@@ -725,6 +781,10 @@ router.patch("/portal/users/:id", requirePortalRoles("ceo"), async (req, res) =>
     res.status(404).json({ error: "المستخدم غير موجود." });
     return;
   }
+  if (!canUpdatePortalUser(existing.role, parsed.data.role, parsed.data.isActive)) {
+    res.status(409).json({ error: "لا يمكن تغيير دور حساب المدير أو إيقافه." });
+    return;
+  }
   const nextRole = parsed.data.role ?? existing.role;
   const nextEntityId = nextRole === "client" ? parsed.data.entityId ?? existing.entityId : null;
   if (nextRole === "client" && !nextEntityId) {
@@ -762,6 +822,46 @@ router.patch("/portal/users/:id", requirePortalRoles("ceo"), async (req, res) =>
     isActive: updated.isActive,
     createdAt: updated.createdAt,
   });
+});
+
+router.delete("/portal/users/:id", requirePortalRoles("ceo"), async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id) || id < 1) {
+    res.status(400).json({ error: "معرّف المستخدم غير صالح." });
+    return;
+  }
+  const [existing] = await db.select({
+    role: portalUsersTable.role,
+    isActive: portalUsersTable.isActive,
+    entityId: portalUsersTable.entityId,
+  }).from(portalUsersTable).where(eq(portalUsersTable.id, id)).limit(1);
+  if (!existing) {
+    res.status(404).json({ error: "المستخدم غير موجود." });
+    return;
+  }
+  if (!canDeletePortalUser(existing.role, existing.isActive)) {
+    res.status(409).json({
+      error: existing.role === "ceo"
+        ? "لا يمكن حذف حساب مدير النظام."
+        : "أوقف الحساب أولًا قبل حذفه.",
+    });
+    return;
+  }
+  const who = actor(req);
+  const [deleted] = await db.transaction(async (tx) => {
+    const [account] = await tx.delete(portalUsersTable).where(and(
+      eq(portalUsersTable.id, id),
+      eq(portalUsersTable.isActive, false),
+      ne(portalUsersTable.role, "ceo"),
+    )).returning({ id: portalUsersTable.id, role: portalUsersTable.role, entityId: portalUsersTable.entityId });
+    if (account) await recordAudit(tx, who, "deleted", "user", account.id, account.entityId, { role: account.role });
+    return [account];
+  });
+  if (!deleted) {
+    res.status(409).json({ error: "تغيرت حالة الحساب؛ حدّث الصفحة قبل الحذف." });
+    return;
+  }
+  res.status(204).end();
 });
 
 router.get("/portal/licenses", requirePortalRoles(...roles), async (req, res) => {

@@ -685,6 +685,20 @@
   gap: 14px;
 }
 
+.usp-admin-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.usp-admin-row-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
 .usp-contract-card {
   display: grid;
   gap: 12px;
@@ -1067,6 +1081,15 @@
   font-weight: 700;
   text-decoration: underline;
   text-underline-offset: 3px;
+}
+
+.usp-link-button.is-danger {
+  color: #a34831;
+}
+
+.usp-link-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
 }
 
 .usp-report-heading {

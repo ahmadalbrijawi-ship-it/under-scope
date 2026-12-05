@@ -163,6 +163,7 @@ export const contractRequestsTable = pgTable("under_scope_contract_requests", {
   contractStartDate: date("contract_start_date", { mode: "string" }),
   contractEndDate: date("contract_end_date", { mode: "string" }),
   status: text("status").notNull().default("pending_review"),
+  archivedAt: timestamp("archived_at", { withTimezone: true }),
   companyNote: text("company_note").notNull().default(""),
   clientSignatureName: text("client_signature_name").notNull().default(""),
   clientSignedAt: timestamp("client_signed_at", { withTimezone: true }),
