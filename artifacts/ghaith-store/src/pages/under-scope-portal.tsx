@@ -156,15 +156,8 @@ const navFor: Record<Role, Array<{ id: string; label: string; english: string; i
     { id: "support", label: "طلبات الدعم", english: "Support Requests", icon: Bell },
   ],
   client: [
-    { id: "overview", label: "ملخص المنشأة", english: "Overview", icon: LayoutDashboard },
     { id: "contracts", label: "طلب العقد", english: "Contract Request", icon: FileText },
     { id: "licenses", label: "التراخيص والتنبيهات", english: "Licenses & Alerts", icon: CalendarClock },
-    { id: "audits", label: "نتائج الامتثال", english: "Compliance", icon: ShieldCheck },
-    { id: "attendance", label: "ملخص الحضور", english: "Attendance", icon: Clock3 },
-    { id: "finance", label: "الملخص المالي", english: "Finance Summary", icon: WalletCards },
-    { id: "reports", label: "التقارير الشهرية", english: "Monthly Reports", icon: BarChart3 },
-    { id: "documents", label: "الملفات والوثائق", english: "Documents", icon: FileText },
-    { id: "support", label: "طلب مساعدة", english: "Support", icon: Bell },
   ],
 };
 
@@ -248,28 +241,29 @@ export default function UnderScopePortal() {
   async function loadData(activeUser: PortalUser) {
     setLoading(true);
     setError("");
-    const requests: Array<[keyof PortalData, Promise<unknown>]> = [
-      ["overview", portalApi<Overview>("/portal/overview")],
-      ["entities", portalApi<Entity[]>("/portal/entities")],
-      ["licenses", portalApi<License[]>("/portal/licenses")],
-      ["documents", portalApi<PortalDocument[]>("/portal/documents")],
-      ["support", portalApi<SupportRequest[]>("/portal/support-requests")],
-    ];
-    if (activeUser.role === "ceo" || activeUser.role === "client") {
+    const requests: Array<[keyof PortalData, Promise<unknown>]> = activeUser.role === "client"
+      ? [
+        ["licenses", portalApi<License[]>("/portal/licenses")],
+        ["contracts", portalApi<ContractRequest[]>("/portal/contracts")],
+      ]
+      : [
+        ["overview", portalApi<Overview>("/portal/overview")],
+        ["entities", portalApi<Entity[]>("/portal/entities")],
+        ["licenses", portalApi<License[]>("/portal/licenses")],
+        ["documents", portalApi<PortalDocument[]>("/portal/documents")],
+        ["support", portalApi<SupportRequest[]>("/portal/support-requests")],
+      ];
+    if (activeUser.role === "ceo") {
       requests.push(["contracts", portalApi<ContractRequest[]>("/portal/contracts")]);
     }
-    if (activeUser.role === "ceo" || activeUser.role === "inspector" || activeUser.role === "finance_ops" || activeUser.role === "client") {
+    if (activeUser.role === "ceo" || activeUser.role === "inspector" || activeUser.role === "finance_ops") {
       requests.push(["audits", portalApi<Audit[]>("/portal/audits")]);
     }
-    if (activeUser.role === "ceo" || activeUser.role === "finance_ops" || activeUser.role === "client") {
+    if (activeUser.role === "ceo" || activeUser.role === "finance_ops") {
       requests.push(["attendance", portalApi<Attendance[]>("/portal/attendance")]);
-      if (activeUser.role === "client") {
-        requests.push(["financeSummary", portalApi<{ summary: FinanceSummary }>("/portal/finance").then((value) => value.summary)]);
-      } else {
-        requests.push(["finance", portalApi<FinancialEntry[]>("/portal/finance")]);
-      }
+      requests.push(["finance", portalApi<FinancialEntry[]>("/portal/finance")]);
     }
-    if (activeUser.role === "ceo" || activeUser.role === "finance_ops" || activeUser.role === "client") {
+    if (activeUser.role === "ceo" || activeUser.role === "finance_ops") {
       requests.push(["reports", portalApi<Report[]>("/portal/reports")]);
     }
     if (activeUser.role === "ceo") {
@@ -295,6 +289,7 @@ export default function UnderScopePortal() {
       .then(async (session) => {
         if (session.authenticated && session.user) {
           setUser(session.user);
+          setPage(session.user.role === "client" ? "contracts" : "overview");
           await loadData(session.user);
         }
       })
@@ -313,7 +308,7 @@ export default function UnderScopePortal() {
         body: JSON.stringify({ username: values.get("username"), password: values.get("password") }),
       });
       setUser(session.user);
-      setPage("overview");
+      setPage(session.user.role === "client" ? "contracts" : "overview");
       await loadData(session.user);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "تعذر تسجيل الدخول.");
@@ -471,12 +466,11 @@ export default function UnderScopePortal() {
               customerNotes: f.get("customerNotes"),
             });
           }}>
-            <Field label="اسم المنشأة"><Input value={data.overview?.entity?.name ?? ""} readOnly /></Field>
             <Field label="ممثل المنشأة"><Input name="representativeName" defaultValue={user.fullName} required minLength={2} /></Field>
             <Field label="صفة الممثل"><Input name="representativeTitle" required maxLength={120} placeholder="مالك، مدير، مفوض..." /></Field>
             <Field label="الخدمة المطلوبة"><TextArea name="requestedService" required minLength={5} maxLength={3000} rows={4} /></Field>
             <Field label="ملاحظات إضافية"><TextArea name="customerNotes" maxLength={2000} rows={3} /></Field>
-            <p className="usp-note usp-span-all">سيُعدّ العقد للمراجعة، ثم يُرسل إليك للتوقيع الإلكتروني، وبعد توقيعك يعتمد ممثل الشركة العقد إلكترونيًا.</p>
+            <p className="usp-note usp-span-all">يرتبط الطلب تلقائيًا بالمنشأة المسجلة في حسابك. بعد مراجعة الشركة ستجد العقد هنا للتوقيع، ثم تعتمده الشركة.</p>
           </FormPanel>}
           {!data.contracts.length ? <Empty>لا توجد طلبات عقود.</Empty> : <div className="usp-contract-list">{data.contracts.map((request) =>
             <article className={`usp-card usp-contract-card ${request.status === "approved" ? "is-approved" : ""}`} data-contract-status={request.status} data-print-target={printingContractId === request.id ? "true" : "false"} key={request.id}>
