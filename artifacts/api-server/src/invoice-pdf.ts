@@ -148,7 +148,9 @@ export async function createInvoicePdf(invoice: PdfInvoice): Promise<Buffer> {
   const tax = calculateInclusiveVat(invoice.total);
   row("الإجمالي قبل الضريبة", money(tax.totalBeforeTax));
   row("ضريبة القيمة المضافة", money(tax.vatAmount));
+  pdf.markContent("Span", { actual: "15%" });
   pdf.font("Helvetica").fontSize(10).fillColor("#10233a").text("15%", 263, y - 27, { lineBreak: false });
+  pdf.endMarkedContent();
   y += 10;
   drawText("الإجمالي بعد الضريبة", y, 16);
   drawText(money(tax.totalAfterTax), y, 16, "#b8872d", 224, 52);
