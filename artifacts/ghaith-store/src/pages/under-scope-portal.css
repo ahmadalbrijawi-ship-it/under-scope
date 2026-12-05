@@ -57,6 +57,7 @@
   font-size: 15px;
   font-weight: 800;
   letter-spacing: -1px;
+  object-fit: cover;
 }
 
 .usp-brand b,
@@ -1029,8 +1030,19 @@
   padding: 31px;
 }
 
+.usp-login-brand {
+  justify-content: center;
+}
+
+.usp-login-logo {
+  display: block;
+  width: min(100%, 180px);
+  height: auto;
+  border-radius: 10px;
+}
+
 .usp-login-copy {
-  margin: 35px 0 23px;
+  margin: 26px 0 23px;
 }
 
 .usp-login-copy h1 {

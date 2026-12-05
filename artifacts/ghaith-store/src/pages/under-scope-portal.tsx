@@ -360,7 +360,7 @@ export default function UnderScopePortal() {
   if (checking) return <main className="usp-loading" dir="rtl">جارٍ تجهيز بوابة أندر سكوب…</main>;
   if (!user) return <main className="usp-login-page" dir={direction}>
     <section className="usp-login-card">
-      <a href="/" className="usp-brand"><span className="usp-brand-mark">US</span><span><b>UNDER SCOPE</b><small>الحماية التنظيمية الاستباقية</small></span></a>
+      <a href="/" className="usp-brand usp-login-brand"><img className="usp-login-logo" src="/underscope-logo.jpg" alt="شعار أندر سكوب" /></a>
       <div className="usp-login-copy"><span className="usp-eyebrow">بوابة المنشآت والعمليات</span><h1>{tr("إدارة أكثر وضوحًا. امتثال أكثر أمانًا.", "Clearer operations. Safer compliance.")}</h1><p>{tr("تسجيل الدخول إلى مساحة عمل أندر سكوب الآمنة.", "Sign in to the secure UNDER SCOPE workspace.")}</p></div>
       <form className="usp-login-form" onSubmit={login}>
         <Field label={tr("البريد الإلكتروني أو اسم المستخدم", "Email or username")}><Input name="username" required autoComplete="username" /></Field>
@@ -375,7 +375,7 @@ export default function UnderScopePortal() {
   const title = nav.find((item) => item.id === page);
   return <div className="usp-app" dir={direction}>
     <aside className="usp-sidebar">
-      <a href="/" className="usp-brand"><span className="usp-brand-mark">US</span><span><b>UNDER SCOPE</b><small>{tr("منصة الامتثال", "Compliance platform")}</small></span></a>
+      <a href="/" className="usp-brand"><img className="usp-brand-mark" src="/underscope-logo.jpg" alt="" /><span><b>UNDER SCOPE</b><small>{tr("منصة الامتثال", "Compliance platform")}</small></span></a>
       <div className="usp-workspace-label">{tr("مساحة العمل", "WORKSPACE")}</div>
       <nav className="usp-nav">{nav.map(({ id, label, english: englishLabel, icon: Icon }) =>
         <button key={id} type="button" className={page === id ? "active" : ""} onClick={() => { setPage(id); setForm(null); setError(""); setNotice(""); }}>
