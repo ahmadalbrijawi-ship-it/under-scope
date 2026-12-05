@@ -15,6 +15,7 @@
     "typecheck:libs": "tsc --build",
     "typecheck": "pnpm run typecheck:libs && pnpm -r --filter './artifacts/**' --if-present run typecheck",
     "test": "pnpm --filter @workspace/api-server test && pnpm --filter @workspace/ghaith-store test",
+    "test:integration": "pnpm --filter @workspace/api-server test:integration",
     "test:e2e:admin-mobile": "playwright test --config=playwright.config.ts tests/admin-mobile.spec.ts",
     "test:e2e:delivery-schedule": "playwright test --config=playwright.config.ts tests/delivery-schedule.spec.ts"
   },

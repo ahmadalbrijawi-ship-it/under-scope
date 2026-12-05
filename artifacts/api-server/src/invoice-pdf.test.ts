@@ -1,10 +1,80 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { inflateSync } from "node:zlib";
 import { describe, it } from "node:test";
 import { createInvoicePdf } from "./invoice-pdf.ts";
 
-const pdfText = (pdf: Buffer) =>
-  execFileSync("pdftotext", ["-raw", "-", "-"], { input: pdf }).toString("utf8");
+function decodePdfString(value: string) {
+  const bytes: number[] = [];
+  for (let index = 0; index < value.length; index += 1) {
+    const character = value.charCodeAt(index);
+    if (character !== 0x5c) {
+      bytes.push(character);
+      continue;
+    }
+
+    const escaped = value[++index];
+    if (escaped === undefined) break;
+    const octal = escaped.match(/[0-7]/) ? `${escaped}${value.slice(index + 1, index + 3).match(/^[0-7]{0,2}/)?.[0] ?? ""}` : "";
+    if (octal) {
+      bytes.push(Number.parseInt(octal, 8));
+      index += octal.length - 1;
+    } else {
+      bytes.push(({ n: 0x0a, r: 0x0d, t: 0x09, b: 0x08, f: 0x0c } as Record<string, number>)[escaped] ?? escaped.charCodeAt(0));
+    }
+  }
+
+  const data = Buffer.from(bytes);
+  if (data[0] === 0xfe && data[1] === 0xff) {
+    let decoded = "";
+    for (let index = 2; index + 1 < data.length; index += 2) {
+      decoded += String.fromCharCode((data[index]! << 8) | data[index + 1]!);
+    }
+    return decoded;
+  }
+  return data.toString("utf8");
+}
+
+function pdfText(pdf: Buffer) {
+  const source = pdf.toString("latin1");
+  const actualText: string[] = [];
+  let cursor = 0;
+  while (cursor < source.length) {
+    const streamMatch = /stream\r?\n/g;
+    streamMatch.lastIndex = cursor;
+    const stream = streamMatch.exec(source);
+    if (!stream || stream.index === undefined) break;
+    const streamIndex = stream.index;
+    const dictionaryEnd = source.lastIndexOf(">>", streamIndex);
+    const dictionaryStart = source.lastIndexOf("<<", dictionaryEnd);
+    const dictionary = source.slice(dictionaryStart, dictionaryEnd + 2);
+    const length = Number(dictionary.match(/\/Length\s+(\d+)\b/)?.[1]);
+    if (!Number.isSafeInteger(length) || length < 0) {
+      cursor = streamIndex + stream[0].length;
+      continue;
+    }
+
+    // Compressed bytes can contain the word "endstream"; trust the declared byte length.
+    const contentStart = streamIndex + stream[0].length;
+    const bytes = pdf.subarray(contentStart, contentStart + length);
+    const endStream = source.indexOf("endstream", contentStart + length);
+    if (endStream < 0) break;
+    cursor = endStream + "endstream".length;
+
+    let content: string;
+    try {
+      content = inflateSync(bytes).toString("latin1");
+    } catch {
+      content = bytes.toString("latin1");
+    }
+    const spans = [...content.matchAll(/\/ActualText\s*\(((?:\\.|[^\\)])*)\)/g)];
+    for (const span of spans) {
+      const value = decodePdfString(span[1]!);
+      // The invoice generator reverses Arabic words for correct bidi extraction.
+      actualText.push(/[\u0600-\u06ff]/u.test(value) ? Array.from(value).reverse().join("") : value);
+    }
+  }
+  return actualText.join(" ");
+}
 
 const invoice = {
   id: 144,
