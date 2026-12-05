@@ -150,6 +150,31 @@ export const portalDocumentsTable = pgTable("under_scope_documents", {
   index("under_scope_documents_entity_idx").on(table.entityId),
 ]);
 
+export const contractRequestsTable = pgTable("under_scope_contract_requests", {
+  id: serial("id").primaryKey(),
+  entityId: integer("entity_id").notNull().references(() => entitiesTable.id, { onDelete: "cascade" }),
+  createdBy: integer("created_by").references(() => portalUsersTable.id, { onDelete: "set null" }),
+  representativeName: text("representative_name").notNull(),
+  representativeTitle: text("representative_title").notNull().default(""),
+  requestedService: text("requested_service").notNull(),
+  customerNotes: text("customer_notes").notNull().default(""),
+  contractText: text("contract_text").notNull().default(""),
+  packageValue: numeric("package_value", { precision: 12, scale: 2 }),
+  contractStartDate: date("contract_start_date", { mode: "string" }),
+  contractEndDate: date("contract_end_date", { mode: "string" }),
+  status: text("status").notNull().default("pending_review"),
+  companyNote: text("company_note").notNull().default(""),
+  clientSignatureName: text("client_signature_name").notNull().default(""),
+  clientSignedAt: timestamp("client_signed_at", { withTimezone: true }),
+  approvedByName: text("approved_by_name").notNull().default(""),
+  approvedAt: timestamp("approved_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  index("under_scope_contract_requests_entity_idx").on(table.entityId),
+  index("under_scope_contract_requests_status_idx").on(table.status),
+]);
+
 export const supportRequestsTable = pgTable("under_scope_support_requests", {
   id: serial("id").primaryKey(),
   entityId: integer("entity_id").notNull().references(() => entitiesTable.id, { onDelete: "cascade" }),

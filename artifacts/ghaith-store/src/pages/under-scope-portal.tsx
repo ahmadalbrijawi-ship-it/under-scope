@@ -52,6 +52,32 @@ type FinanceSummary = { collected: number; receivables: number; expenses: number
 type Report = { id: number; entityId: number; reportMonth: string; snapshot: Record<string, unknown>; createdAt: string };
 type SupportRequest = { id: number; entityId: number; category: string; subject: string; description: string; status: string; response: string; createdAt: string };
 type PortalDocument = { id: number; entityId: number; documentType: string; originalFileName: string; contentType: string; createdAt: string };
+type ContractRequest = {
+  id: number;
+  entityId: number;
+  entityName: string;
+  entityType: "institution" | "company";
+  commercialRegNo: string;
+  nationalAddress: string;
+  contactName: string;
+  contactEmail: string;
+  contactPhone: string;
+  representativeName: string;
+  representativeTitle: string;
+  requestedService: string;
+  customerNotes: string;
+  contractText: string;
+  packageValue: string | null;
+  contractStartDate: string | null;
+  contractEndDate: string | null;
+  status: string;
+  companyNote: string;
+  clientSignatureName: string;
+  clientSignedAt: string | null;
+  approvedByName: string;
+  approvedAt: string | null;
+  createdAt: string;
+};
 type PortalAccount = { id: number; fullName: string; email: string; role: Role; entityId: number | null; isActive: boolean };
 type AuditLog = { id: number; actorName: string; actorRole: Role; action: string; resource: string; resourceId: number | null; createdAt: string };
 type Overview = {
@@ -76,13 +102,14 @@ type PortalData = {
   reports: Report[];
   support: SupportRequest[];
   documents: PortalDocument[];
+  contracts: ContractRequest[];
   users: PortalAccount[];
   auditLog: AuditLog[];
 };
 
 const emptyData: PortalData = {
   overview: null, entities: [], licenses: [], audits: [], attendance: [], finance: [],
-  financeSummary: null, reports: [], support: [], documents: [], users: [], auditLog: [],
+  financeSummary: null, reports: [], support: [], documents: [], contracts: [], users: [], auditLog: [],
 };
 
 const roleLabels: Record<Role, string> = {
@@ -94,6 +121,7 @@ const navFor: Record<Role, Array<{ id: string; label: string; english: string; i
   ceo: [
     { id: "overview", label: "لوحة المؤشرات", english: "Overview", icon: LayoutDashboard },
     { id: "entities", label: "المنشآت والعقود", english: "Clients & Contracts", icon: BriefcaseBusiness },
+    { id: "contracts", label: "طلبات العقود", english: "Contract Requests", icon: FileText },
     { id: "users", label: "المستخدمون والصلاحيات", english: "Users & Roles", icon: Users },
     { id: "licenses", label: "التراخيص والتجديد", english: "Licenses & Renewals", icon: CalendarClock },
     { id: "audits", label: "تدقيق الامتثال", english: "Compliance Audits", icon: ShieldCheck },
@@ -129,6 +157,7 @@ const navFor: Record<Role, Array<{ id: string; label: string; english: string; i
   ],
   client: [
     { id: "overview", label: "ملخص المنشأة", english: "Overview", icon: LayoutDashboard },
+    { id: "contracts", label: "طلب العقد", english: "Contract Request", icon: FileText },
     { id: "licenses", label: "التراخيص والتنبيهات", english: "Licenses & Alerts", icon: CalendarClock },
     { id: "audits", label: "نتائج الامتثال", english: "Compliance", icon: ShieldCheck },
     { id: "attendance", label: "ملخص الحضور", english: "Attendance", icon: Clock3 },
@@ -209,6 +238,7 @@ export default function UnderScopePortal() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [form, setForm] = useState<string | null>(null);
+  const [printingContractId, setPrintingContractId] = useState<number | null>(null);
 
   const nav = useMemo(() => user ? navFor[user.role] : [], [user]);
   const direction = language === "ar" ? "rtl" : "ltr";
@@ -225,6 +255,9 @@ export default function UnderScopePortal() {
       ["documents", portalApi<PortalDocument[]>("/portal/documents")],
       ["support", portalApi<SupportRequest[]>("/portal/support-requests")],
     ];
+    if (activeUser.role === "ceo" || activeUser.role === "client") {
+      requests.push(["contracts", portalApi<ContractRequest[]>("/portal/contracts")]);
+    }
     if (activeUser.role === "ceo" || activeUser.role === "inspector" || activeUser.role === "finance_ops" || activeUser.role === "client") {
       requests.push(["audits", portalApi<Audit[]>("/portal/audits")]);
     }
@@ -397,9 +430,10 @@ export default function UnderScopePortal() {
       <section className="usp-content">
         <div className="usp-page-heading">
           <div><span className="usp-eyebrow">{tr("أندر سكوب · الخبر", "UNDER SCOPE · AL KHOBAR")}</span><h1>{title ? english ? title.english : title.label : ""}</h1><p>{page === "overview" ? tr("متابعة استباقية للامتثال والتجديد والعمليات في مكان واحد.", "Proactive compliance, renewals, and operations in one place.") : tr("بيانات منظمة وصلاحيات مرتبطة بدورك.", "Organized records and role-based access.")}</p></div>
-          {page !== "overview" && page !== "audit-log" && page !== "users" && page !== "reports" && !(page === "licenses" && user.role === "pro") && <button className="usp-button usp-button-primary" type="button" onClick={() => { setForm(form ? null : page); setError(""); setNotice(""); }}><Plus size={16} />{tr("إضافة سجل", "Add record")}</button>}
+          {page !== "overview" && page !== "audit-log" && page !== "users" && page !== "reports" && page !== "contracts" && !(page === "licenses" && user.role === "pro") && <button className="usp-button usp-button-primary" type="button" onClick={() => { setForm(form ? null : page); setError(""); setNotice(""); }}><Plus size={16} />{tr("إضافة سجل", "Add record")}</button>}
           {page === "reports" && user.role !== "client" && <button className="usp-button usp-button-primary" type="button" onClick={() => { setForm(form ? null : page); setError(""); setNotice(""); }}><Plus size={16} />{tr("إنشاء تقرير", "Generate report")}</button>}
           {page === "users" && <button className="usp-button usp-button-primary" type="button" onClick={() => { setForm(form ? null : page); setError(""); setNotice(""); }}><Plus size={16} />إضافة مستخدم</button>}
+          {page === "contracts" && user.role === "client" && <button className="usp-button usp-button-primary" type="button" onClick={() => { setForm(form ? null : page); setError(""); setNotice(""); }}><Plus size={16} />طلب إعداد عقد</button>}
         </div>
         {error && <div className="usp-alert usp-alert-error" role="alert"><AlertTriangle size={17} />{error}</div>}
         {notice && <div className="usp-alert usp-alert-success" role="status"><Check size={17} />{notice}</div>}
@@ -426,6 +460,106 @@ export default function UnderScopePortal() {
             <b>{entity.name}</b>, entity.entityType === "institution" ? "مؤسسة · 5,000 ر.س" : "شركة · 10,000 ر.س", entity.zone || "—",
             <Status value={entity.contractStatus} label={contractLabel(entity.contractStatus)} />, money(entity.contractValue), entity.contactName || entity.contactEmail || "—",
           ])} />
+        </>}
+        {page === "contracts" && <>
+          {form === "contracts" && user.role === "client" && <FormPanel title="طلب إعداد عقد" onCancel={() => setForm(null)} onSubmit={(event) => {
+            event.preventDefault(); const f = new FormData(event.currentTarget);
+            void submitJson("/portal/contracts", {
+              representativeName: f.get("representativeName"),
+              representativeTitle: f.get("representativeTitle"),
+              requestedService: f.get("requestedService"),
+              customerNotes: f.get("customerNotes"),
+            });
+          }}>
+            <Field label="اسم المنشأة"><Input value={data.overview?.entity?.name ?? ""} readOnly /></Field>
+            <Field label="ممثل المنشأة"><Input name="representativeName" defaultValue={user.fullName} required minLength={2} /></Field>
+            <Field label="صفة الممثل"><Input name="representativeTitle" required maxLength={120} placeholder="مالك، مدير، مفوض..." /></Field>
+            <Field label="الخدمة المطلوبة"><TextArea name="requestedService" required minLength={5} maxLength={3000} rows={4} /></Field>
+            <Field label="ملاحظات إضافية"><TextArea name="customerNotes" maxLength={2000} rows={3} /></Field>
+            <p className="usp-note usp-span-all">سيُعدّ العقد للمراجعة، ثم يُرسل إليك للتوقيع الإلكتروني، وبعد توقيعك يعتمد ممثل الشركة العقد إلكترونيًا.</p>
+          </FormPanel>}
+          {!data.contracts.length ? <Empty>لا توجد طلبات عقود.</Empty> : <div className="usp-contract-list">{data.contracts.map((request) =>
+            <article className={`usp-card usp-contract-card ${request.status === "approved" ? "is-approved" : ""}`} data-contract-status={request.status} data-print-target={printingContractId === request.id ? "true" : "false"} key={request.id}>
+              <div className="usp-contract-heading">
+                <div><span className="usp-eyebrow">{user.role === "ceo" ? request.entityName : "طلب عقد"}</span><h2>{request.representativeName}{request.representativeTitle ? ` · ${request.representativeTitle}` : ""}</h2></div>
+                <Status value={request.status} label={contractRequestStatusLabel(request.status)} />
+              </div>
+              <p><b>الخدمة المطلوبة:</b> {request.requestedService}</p>
+              {request.customerNotes && <p><b>ملاحظات العميل:</b> {request.customerNotes}</p>}
+              <p className="usp-muted">المنشأة: {request.entityName} · السجل التجاري: {request.commercialRegNo || "—"} · قيمة الباقة: {request.packageValue ? money(request.packageValue) : "بانتظار تحديدها"}</p>
+              <p className="usp-muted">تاريخ الطلب: {new Date(request.createdAt).toLocaleDateString("ar-SA")}</p>
+              {(user.role === "ceo" || request.status === "awaiting_client_signature" || request.status === "client_signed" || request.status === "approved") && request.contractText && <div className="usp-contract-document">
+                <div className="usp-contract-letterhead">
+                  <img src="/underscope-logo.jpg" alt="UNDER SCOPE" />
+                  <div>سجل تجاري: 7055587682<br />Underscope.sa</div>
+                </div>
+                <h3>عقد تقديم خدمات الحماية الاستباقية والامتثال الرقابي والتعقيب الإداري</h3>
+                <a className="usp-contract-source-link" href="/under-scope-contract-template.pdf" target="_blank" rel="noreferrer">فتح نموذج العقد الأصلي (PDF)</a>
+                <p className="usp-muted">{request.entityType === "company" ? "شركة" : "مؤسسة"} · {request.entityName} · السجل التجاري: {request.commercialRegNo || "—"}</p>
+                <p><b>قيمة الباقة:</b> {request.packageValue ? money(request.packageValue) : "غير محددة"} · <b>مدة العقد:</b> {request.contractStartDate && request.contractEndDate
+                  ? `${new Date(`${request.contractStartDate}T00:00:00`).toLocaleDateString("ar-SA")} إلى ${new Date(`${request.contractEndDate}T00:00:00`).toLocaleDateString("ar-SA")}`
+                  : "تحددها الشركة قبل الإرسال"}</p>
+                <pre>{request.contractText}</pre>
+                {request.clientSignedAt && <p className="usp-muted">توقيع العميل: {request.clientSignatureName} · {new Date(request.clientSignedAt).toLocaleString("ar-SA")}</p>}
+                {request.approvedAt && <p className="usp-muted">اعتماد وتوقيع الشركة: {request.approvedByName} · {new Date(request.approvedAt).toLocaleString("ar-SA")}</p>}
+              </div>}
+              {request.companyNote && <p className="usp-note">ملاحظة الشركة: {request.companyNote}</p>}
+              {user.role === "client" && request.status === "awaiting_client_signature" && <form className="usp-contract-update" onSubmit={(event) => {
+                event.preventDefault(); const f = new FormData(event.currentTarget);
+                if (!f.get("acceptContract")) return;
+                void submitJson(`/portal/contracts/${request.id}/sign`, {
+                  signatureName: f.get("signatureName"),
+                  acceptedTerms: true,
+                });
+              }}>
+                <Field label="اسمك الكامل للتوقيع"><Input name="signatureName" defaultValue={request.representativeName} required minLength={2} /></Field>
+                <label className="usp-contract-consent"><input name="acceptContract" type="checkbox" required /> أقرّ بأنني قرأت نص العقد وأوافق على توقيعه إلكترونيًا.</label>
+                <p className="usp-note">يسجل الموقع الاسم ووقت التأكيد داخل البوابة؛ لا يستخدم هذا التدفق مزود توقيع إلكتروني خارجي.</p>
+                <button className="usp-button usp-button-primary" type="submit"><Check size={16} />توقيع العقد</button>
+              </form>}
+              {user.role === "ceo" && request.status === "pending_review" && <form className="usp-contract-update" onSubmit={(event) => {
+                event.preventDefault(); const f = new FormData(event.currentTarget);
+                if (!f.get("contractReviewed")) return;
+                void submitJson(`/portal/contracts/${request.id}`, {
+                  status: "awaiting_client_signature",
+                  contractText: f.get("contractText"),
+                  packageValue: Number(f.get("packageValue")),
+                  contractStartDate: f.get("contractStartDate"),
+                  contractEndDate: f.get("contractEndDate"),
+                  contractReviewed: true,
+                }, "PATCH");
+              }}>
+                <Field label="قيمة الباقة (ريال سعودي)"><Input name="packageValue" type="number" min="0.01" max="100000000" step="0.01" defaultValue={request.packageValue ?? ""} required /></Field>
+                <Field label="تاريخ بداية العقد"><Input name="contractStartDate" type="date" defaultValue={request.contractStartDate ?? ""} required /></Field>
+                <Field label="تاريخ نهاية العقد"><Input name="contractEndDate" type="date" defaultValue={request.contractEndDate ?? ""} required /></Field>
+                <Field label="راجع وعدّل مسودة العقد قبل إرسالها للعميل"><TextArea name="contractText" defaultValue={request.contractText || initialContractText(request)} minLength={50} maxLength={20000} rows={10} required /></Field>
+                <p className="usp-note usp-span-all">راجع النص مقابل <a href="/under-scope-contract-template.pdf" target="_blank" rel="noreferrer">نموذج العقد الأصلي</a>، ثم أكمل بياناته وراجع قيمة الباقة وفترة العقد قبل الإرسال.</p>
+                <label className="usp-contract-consent usp-span-all"><input name="contractReviewed" type="checkbox" required /> أؤكد أنني راجعت النص الكامل وبيانات قيمة الباقة ومدة العقد قبل إرساله للعميل.</label>
+                <button className="usp-button usp-button-primary" type="submit"><Check size={16} />إرسال للعميل للتوقيع</button>
+              </form>}
+              {user.role === "ceo" && request.status === "client_signed" && <form className="usp-contract-update" onSubmit={(event) => {
+                event.preventDefault(); const f = new FormData(event.currentTarget);
+                if (!f.get("confirmApproval")) return;
+                void submitJson(`/portal/contracts/${request.id}`, {
+                  status: "approved",
+                  approvalName: f.get("approvalName"),
+                  approvalConfirmed: true,
+                }, "PATCH");
+              }}>
+                <Field label="اسم المفوض عن أندر سكوب للتوقيع"><Input name="approvalName" required minLength={2} /></Field>
+                <label className="usp-contract-consent"><input name="confirmApproval" type="checkbox" required /> راجعت العقد وأعتمده وأوقّعه إلكترونيًا.</label>
+                <p className="usp-note">يسجل الموقع الاسم ووقت الاعتماد داخل البوابة؛ لا يستخدم هذا التدفق مزود توقيع إلكتروني خارجي.</p>
+                <button className="usp-button usp-button-primary" type="submit"><Check size={16} />اعتماد وتوقيع العقد</button>
+              </form>}
+              {user.role === "client" && request.status === "client_signed" && <p className="usp-note">تم توقيعك، والعقد بانتظار مراجعة واعتماد الشركة.</p>}
+              {(user.role === "client" || user.role === "ceo") && request.status === "approved" && <button className="usp-button usp-button-primary usp-contract-print" type="button" onClick={() => {
+                setPrintingContractId(request.id);
+                window.addEventListener("afterprint", () => setPrintingContractId(null), { once: true });
+                window.setTimeout(() => window.print(), 0);
+              }}><FileText size={16} />طباعة / حفظ العقد</button>}
+              {user.role === "ceo" && request.status === "approved" && <p className="usp-note">تم اعتماد العقد وتوقيعه إلكترونيًا، وأصبح ظاهرًا للعميل.</p>}
+            </article>
+          )}</div>}
         </>}
         {page === "users" && <>
           {form === "users" && <FormPanel title="إنشاء حساب وصلاحية" onCancel={() => setForm(null)} onSubmit={(event) => {
@@ -621,6 +755,75 @@ function ReportSummary({ snapshot }: { snapshot: Record<string, unknown> }) {
 
 function contractLabel(value: string) {
   return ({ prospect: "فرصة محتملة", active: "نشط", completed: "مكتمل", cancelled: "ملغي" } as Record<string, string>)[value] ?? value;
+}
+function contractRequestStatusLabel(value: string) {
+  return ({
+    pending_review: "بانتظار إعداد العقد",
+    awaiting_client_signature: "بانتظار توقيع العميل",
+    client_signed: "بانتظار اعتماد الشركة",
+    approved: "معتمد وموقّع",
+    rejected: "معتذر عنه",
+  } as Record<string, string>)[value] ?? value;
+}
+function initialContractText(request: ContractRequest) {
+  return [
+    "عقد تقديم خدمات الحماية الاستباقية والامتثال الرقابي والتعقيب الإداري",
+    "",
+    `رقم العقد: US-${request.id}`,
+    "حرر هذا العقد إلكترونيًا، وتثبت بياناته النهائية عند إرساله للتوقيع.",
+    "",
+    `الطرف الأول: شركة أندر سكوب (UNDER SCOPE)، سجل تجاري رقم 7055587682، ومقرها مدينة الخبر، المملكة العربية السعودية، ويشار إليها لاحقًا بـ«الطرف الأول» أو «الشركة».`,
+    `الطرف الثاني: ${request.entityName} (${request.entityType === "company" ? "شركة" : "مؤسسة"})، سجل تجاري رقم ${request.commercialRegNo || "—"}، وعنوانها الوطني ${request.nationalAddress || "—"}، ويمثلها ${request.representativeName}${request.representativeTitle ? ` بصفته ${request.representativeTitle}` : ""}، ويشار إليها لاحقًا بـ«الطرف الثاني» أو «المنشأة».`,
+    `بيانات التواصل: ${request.contactPhone || "—"} · ${request.contactEmail || "—"}.`,
+    "",
+    "تمهيد",
+    "حيث إن الطرف الأول متخصص في تقديم خدمات الحماية الاستباقية والامتثال الرقابي والتعقيب الإداري للمنشآت، وحيث يرغب الطرف الثاني في الاستفادة من هذه الخدمات، فقد اتفق الطرفان وهما بكامل أهليتهما المعتبرة شرعًا ونظامًا على ما يأتي، ويعد هذا التمهيد جزءًا لا يتجزأ من العقد.",
+    "",
+    "المادة الأولى: طبيعة العقد",
+    "يحدد هذا العقد نطاق الخدمات والالتزامات التي يقدمها الطرف الأول للطرف الثاني وفقًا للشروط والأحكام الواردة فيه.",
+    "",
+    "المادة الثانية: نطاق الخدمات المطلوبة من الطرف الأول",
+    "يلتزم الطرف الأول بتقديم خدمات الحماية الاستباقية والامتثال الرقابي والتعقيب الإداري للمنشأة، وتشمل بحسب طبيعة نشاطها وحاجتها ما يأتي:",
+    "1. متابعة الأنظمة والاشتراطات الرقابية والتنبيه إلى المتطلبات ذات الصلة بنشاط المنشأة.",
+    "2. إعداد تقارير الامتثال وتحديد الأولويات، وتصنيف الملاحظات بحسب درجة خطورتها، وتوجيه المنشأة للإجراءات التصحيحية المناسبة.",
+    "3. إدارة التنبيهات والمتابعة الدورية لمواعيد التراخيص والوثائق والالتزامات النظامية.",
+    "4. تنظيم معاملات التجديد ومتابعة تحديث التراخيص والسجلات الحكومية الأساسية للمنشأة.",
+    "5. متابعة الحضور والانصراف والتحقق الميداني، ورصد التأخير والغياب والخروج المبكر، وإعداد ملخصات الحضور.",
+    "6. تنظيم ومتابعة أصول المنشأة وتصنيف المصروفات والالتزامات التشغيلية.",
+    "7. تنظيم الوثائق والمستندات وبيانات المنشأة ومتابعة احتياجاتها الإدارية.",
+    "8. متابعة خدمات تجديد ونقل التراخيص والأنشطة والطلبات ذات الصلة لدى الجهات المختصة.",
+    "9. متابعة الجهات الحكومية والإجراءات المطلوبة ضمن نطاق الخدمات المتفق عليه.",
+    `الخدمة أو الطلب المحدد من العميل: ${request.requestedService}`,
+    "",
+    "المادة الثالثة: الباقة المعتمدة والمقابل المالي والرسوم الحكومية",
+    "1. اتفق الطرفان على قيمة الباقة الموضحة أدناه، وهي المقابل المالي لخدمات الطرف الأول وفق هذا العقد.",
+    "قيمة الباقة: {{PACKAGE_VALUE}}.",
+    "2. لا تشمل قيمة الباقة الرسوم الحكومية أو البلدية أو رسوم التراخيص أو الغرامات أو الإنشاءات أو الصيانة؛ ويتحمل الطرف الثاني هذه المبالغ.",
+    "",
+    "المادة الرابعة: حدود المسؤولية القانونية والتشغيلية للطرف الأول (UNDER SCOPE)",
+    "1. يلتزم الطرف الأول ببذل العناية المهنية في تقديم الخدمات، ولا يضمن صدور موافقة أو نتيجة محددة من جهة حكومية أو طرف ثالث.",
+    "2. لا يتحمل الطرف الأول مسؤولية تأخر الجهات الحكومية أو رفضها للطلبات أو القرارات الصادرة عنها، متى كان سبب ذلك خارجًا عن سيطرته.",
+    "3. طبيعة الالتزام هي بذل العناية وليست تحقيق نتيجة؛ وتبقى القرارات النهائية للجهات المختصة.",
+    "4. يتحمل الطرف الثاني مسؤولية صحة البيانات والمستندات التي يقدمها واكتمالها وتحديثها في الوقت المناسب.",
+    "5. يقتصر التزام الطرف الأول على الخدمات المحددة في هذا العقد، ولا يشمل الأعمال أو الرسوم أو المتطلبات الإضافية غير المتفق عليها.",
+    "6. يحافظ الطرف الأول على الوثائق والمعلومات التي يتسلمها بالقدر اللازم لتنفيذ الخدمات.",
+    "7. تظل بيانات ووثائق الطرف الثاني سرية، ولا تستخدم إلا لأغراض تنفيذ العقد والمتابعة النظامية وإعداد التقارير، ولا تفصح لطرف ثالث إلا بموافقة الطرف الثاني أو بطلب رسمي من جهة حكومية مختصة.",
+    "8. بعد بدء تنفيذ الخدمات أو إجراء الفحص الميداني أو إصدار التقارير، لا يحق للطرف الثاني المطالبة باسترداد قيمة الباقة عن الفترة السابقة أو المتبقية.",
+    "",
+    "المادة الخامسة: مدة العقد وتجديده",
+    "مدة العقد من {{CONTRACT_START_DATE}} إلى {{CONTRACT_END_DATE}}. يبدأ سريان الخدمات بعد سداد قيمة الباقة واستلام المستندات الأساسية. ويجدد العقد لمدة مماثلة بموافقة كتابية أو إلكترونية بين الطرفين وسداد قيمة الباقة للفترة الجديدة.",
+    "",
+    "المادة السادسة: الاختصاص القضائي والمراسلات",
+    "1. يخضع هذا العقد للأنظمة المعمول بها في المملكة العربية السعودية، وفي حال نشوء نزاع بين الطرفين تكون المحاكم المختصة في مدينة الخبر هي جهة الاختصاص.",
+    "2. تعد المراسلات عبر البريد الإلكتروني الرسمي أو تطبيق واتساب المعتمد على بيانات التواصل المثبتة في العقد وسيلة تبليغ وإثبات بين الطرفين.",
+    "",
+    "حرر هذا العقد من نسختين إلكترونيتين متطابقتين، ويحتفظ كل طرف بنسخته للعمل بموجبها. والله ولي التوفيق.",
+    "",
+    "الطرف الأول: شركة أندر سكوب (UNDER SCOPE)                  الطرف الثاني: العميل",
+    "اسم المفوض: يثبت عند اعتماد الشركة                              اسم المنشأة: " + request.entityName,
+    "الصفة: المفوض عن الشركة                                           ممثل المنشأة: " + request.representativeName,
+    "التوقيع الإلكتروني: يثبت في سجل العقد                            التوقيع الإلكتروني: يثبت في سجل العقد",
+  ].join("\n");
 }
 function proStatusLabel(value: string) {
   return ({ pending: "بانتظار المتابعة", in_progress: "قيد الإجراء", completed: "مكتمل", awaiting_client_payment: "بانتظار سداد العميل" } as Record<string, string>)[value] ?? value;

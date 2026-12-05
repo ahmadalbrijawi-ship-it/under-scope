@@ -7,6 +7,7 @@ import {
   auditFindingsTable,
   attendanceLogsTable,
   complianceAuditsTable,
+  contractRequestsTable,
   entitiesTable,
   financialEntriesTable,
   licensesTable,
@@ -18,6 +19,12 @@ import {
   supportRequestsTable,
 } from "@workspace/db/schema";
 import { logger } from "../lib/logger.ts";
+import {
+  canApproveContract,
+  canIssueContractForSignature,
+  finalizeContractText,
+  matchesContractRepresentative,
+} from "../contract-workflow.ts";
 import { PortalDocumentStorage } from "../lib/portalDocumentStorage.ts";
 import {
   canStorePortalDocument,
@@ -140,6 +147,12 @@ const supportInput = z.object({
   category: z.enum(["renewal", "document", "audit", "attendance", "finance", "other"]),
   subject: z.string().trim().min(3).max(200),
   description: z.string().trim().min(3).max(3000),
+});
+const contractRequestInput = z.object({
+  representativeName: z.string().trim().min(2).max(200),
+  representativeTitle: z.string().trim().max(120).default(""),
+  requestedService: z.string().trim().min(5).max(3000),
+  customerNotes: z.string().trim().max(2000).default(""),
 });
 const documentInput = z.object({
   entityId: z.number().int().positive(),
@@ -445,6 +458,193 @@ router.patch("/portal/entities/:id", requirePortalRoles("ceo"), async (req, res)
     if (entity) await recordAudit(tx, actor(req), "updated", "entity", id, id);
     return [entity];
   });
+  res.json(updated);
+});
+
+router.get("/portal/contracts", requirePortalRoles("ceo", "client"), async (req, res) => {
+  const who = actor(req);
+  const rows = await db.select({
+    id: contractRequestsTable.id,
+    entityId: contractRequestsTable.entityId,
+    entityName: entitiesTable.name,
+    entityType: entitiesTable.entityType,
+    commercialRegNo: entitiesTable.commercialRegNo,
+    nationalAddress: entitiesTable.nationalAddress,
+    contactName: entitiesTable.contactName,
+    contactEmail: entitiesTable.contactEmail,
+    contactPhone: entitiesTable.contactPhone,
+    packageValue: contractRequestsTable.packageValue,
+    contractStartDate: contractRequestsTable.contractStartDate,
+    contractEndDate: contractRequestsTable.contractEndDate,
+    representativeName: contractRequestsTable.representativeName,
+    representativeTitle: contractRequestsTable.representativeTitle,
+    requestedService: contractRequestsTable.requestedService,
+    customerNotes: contractRequestsTable.customerNotes,
+    contractText: contractRequestsTable.contractText,
+    status: contractRequestsTable.status,
+    companyNote: contractRequestsTable.companyNote,
+    clientSignatureName: contractRequestsTable.clientSignatureName,
+    clientSignedAt: contractRequestsTable.clientSignedAt,
+    approvedByName: contractRequestsTable.approvedByName,
+    approvedAt: contractRequestsTable.approvedAt,
+    createdAt: contractRequestsTable.createdAt,
+  }).from(contractRequestsTable)
+    .innerJoin(entitiesTable, eq(contractRequestsTable.entityId, entitiesTable.id))
+    .where(who.role === "client" ? eq(contractRequestsTable.entityId, who.entityId!) : undefined)
+    .orderBy(desc(contractRequestsTable.createdAt));
+  res.json(rows);
+});
+
+router.post("/portal/contracts", requirePortalRoles("client"), async (req, res) => {
+  const parsed = contractRequestInput.safeParse(req.body);
+  if (issueResult(res, parsed)) return;
+  const who = actor(req);
+  if (!who.entityId) {
+    res.status(403).json({ error: "حساب العميل غير مرتبط بمنشأة." });
+    return;
+  }
+  const [created] = await db.transaction(async (tx) => {
+    const [request] = await tx.insert(contractRequestsTable).values({
+      ...parsed.data,
+      entityId: who.entityId!,
+      createdBy: who.userId,
+    }).returning();
+    if (request) await recordAudit(tx, who, "created", "contract_request", request.id, request.entityId);
+    return [request];
+  });
+  if (!created) throw new Error("Failed to create contract request");
+  res.status(201).json(created);
+});
+
+router.post("/portal/contracts/:id/sign", requirePortalRoles("client"), async (req, res) => {
+  const id = Number(req.params.id);
+  const parsed = z.object({
+    signatureName: z.string().trim().min(2).max(200),
+    acceptedTerms: z.literal(true),
+  }).safeParse(req.body);
+  if (!Number.isSafeInteger(id) || id < 1 || issueResult(res, parsed)) {
+    if (!res.headersSent) res.status(400).json({ error: "بيانات التوقيع غير صالحة." });
+    return;
+  }
+  const who = actor(req);
+  const [existing] = await db.select().from(contractRequestsTable)
+    .where(and(eq(contractRequestsTable.id, id), eq(contractRequestsTable.entityId, who.entityId!))).limit(1);
+  if (!existing || existing.status !== "awaiting_client_signature") {
+    res.status(404).json({ error: "العقد غير متاح للتوقيع." });
+    return;
+  }
+  if (!matchesContractRepresentative(existing.representativeName, parsed.data.signatureName)) {
+    res.status(400).json({ error: "اكتب اسم ممثل المنشأة نفسه المسجل في الطلب." });
+    return;
+  }
+  const [updated] = await db.transaction(async (tx) => {
+    const [request] = await tx.update(contractRequestsTable).set({
+      clientSignatureName: parsed.data.signatureName.trim(),
+      clientSignedAt: new Date(),
+      status: "client_signed",
+      updatedAt: new Date(),
+    }).where(and(
+      eq(contractRequestsTable.id, id),
+      eq(contractRequestsTable.entityId, who.entityId!),
+      eq(contractRequestsTable.status, "awaiting_client_signature"),
+    )).returning();
+    if (request) await recordAudit(tx, who, "signed", "contract_request", id, request.entityId, {
+      signer: request.clientSignatureName,
+    });
+    return [request];
+  });
+  if (!updated) {
+    res.status(409).json({ error: "تم تحديث حالة العقد. حدّث الصفحة وحاول مجددًا." });
+    return;
+  }
+  res.json(updated);
+});
+
+router.patch("/portal/contracts/:id", requirePortalRoles("ceo"), async (req, res) => {
+  const id = Number(req.params.id);
+  const parsed = z.object({
+    status: z.enum(["awaiting_client_signature", "approved", "rejected"]).optional(),
+    contractText: z.string().trim().min(50).max(20000).optional(),
+    packageValue: z.number().finite().positive().max(100_000_000).optional(),
+    contractStartDate: dateSchema.optional(),
+    contractEndDate: dateSchema.optional(),
+    contractReviewed: z.literal(true).optional(),
+    approvalName: z.string().trim().min(2).max(200).optional(),
+    approvalConfirmed: z.literal(true).optional(),
+    companyNote: z.string().trim().max(2000).optional(),
+  }).refine((value) => Object.keys(value).length > 0).safeParse(req.body);
+  if (!Number.isSafeInteger(id) || id < 1 || issueResult(res, parsed)) {
+    if (!res.headersSent) res.status(400).json({ error: "بيانات طلب العقد غير صالحة." });
+    return;
+  }
+  const who = actor(req);
+  const [existing] = await db.select()
+    .from(contractRequestsTable).where(eq(contractRequestsTable.id, id)).limit(1);
+  if (!existing) {
+    res.status(404).json({ error: "طلب العقد غير موجود." });
+    return;
+  }
+  if (parsed.data.contractText !== undefined && existing.status !== "pending_review") {
+    res.status(409).json({ error: "لا يمكن تعديل نص العقد بعد إرساله للعميل." });
+    return;
+  }
+  if ((parsed.data.packageValue !== undefined
+    || parsed.data.contractStartDate !== undefined
+    || parsed.data.contractEndDate !== undefined)
+    && existing.status !== "pending_review") {
+    res.status(409).json({ error: "لا يمكن تعديل قيمة الباقة أو مدة العقد بعد إرساله للعميل." });
+    return;
+  }
+  if (parsed.data.status === "awaiting_client_signature"
+    && (!canIssueContractForSignature(
+      existing.status,
+      parsed.data.contractText ?? existing.contractText,
+      parsed.data.packageValue ?? existing.packageValue,
+      parsed.data.contractStartDate ?? existing.contractStartDate,
+      parsed.data.contractEndDate ?? existing.contractEndDate,
+    ) || parsed.data.contractReviewed !== true)) {
+    res.status(409).json({ error: "راجع نص العقد كاملًا وأدخل قيمة الباقة وتاريخي البداية والنهاية بشكل صحيح قبل الإرسال." });
+    return;
+  }
+  if (parsed.data.status === "approved"
+    && (!canApproveContract(existing.status, parsed.data.approvalName ?? "") || parsed.data.approvalConfirmed !== true)) {
+    res.status(409).json({ error: "لا يمكن اعتماد العقد قبل توقيع العميل، ويلزم اسم المفوض عن الشركة." });
+    return;
+  }
+  if (parsed.data.status === "rejected" && !["pending_review", "client_signed"].includes(existing.status)) {
+    res.status(409).json({ error: "لا يمكن رفض العقد في مرحلته الحالية." });
+    return;
+  }
+  const values = {
+    ...(parsed.data.status === "awaiting_client_signature" ? {
+      contractText: finalizeContractText(
+        parsed.data.contractText ?? existing.contractText,
+        parsed.data.packageValue ?? Number(existing.packageValue),
+        parsed.data.contractStartDate ?? existing.contractStartDate!,
+        parsed.data.contractEndDate ?? existing.contractEndDate!,
+      ),
+    } : parsed.data.contractText !== undefined ? { contractText: parsed.data.contractText } : {}),
+    ...(parsed.data.packageValue !== undefined ? { packageValue: parsed.data.packageValue.toFixed(2) } : {}),
+    ...(parsed.data.contractStartDate !== undefined ? { contractStartDate: parsed.data.contractStartDate } : {}),
+    ...(parsed.data.contractEndDate !== undefined ? { contractEndDate: parsed.data.contractEndDate } : {}),
+    ...(parsed.data.companyNote !== undefined ? { companyNote: parsed.data.companyNote } : {}),
+    ...(parsed.data.status !== undefined ? { status: parsed.data.status } : {}),
+    ...(parsed.data.status === "approved" ? {
+      approvedByName: parsed.data.approvalName!,
+      approvedAt: new Date(),
+    } : {}),
+    updatedAt: new Date(),
+  };
+  const [updated] = await db.transaction(async (tx) => {
+    const [request] = await tx.update(contractRequestsTable).set(values)
+      .where(eq(contractRequestsTable.id, id)).returning();
+    if (request) await recordAudit(tx, who, "updated", "contract_request", id, request.entityId, {
+      status: request.status,
+      approvedByName: request.approvedByName,
+    });
+    return [request];
+  });
+  if (!updated) throw new Error("Failed to update contract request");
   res.json(updated);
 });
 

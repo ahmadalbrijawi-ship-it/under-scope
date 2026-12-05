@@ -10,6 +10,14 @@ const migrations = await Promise.all([
     id: "0002_portal_documents_database_storage",
     url: new URL("../migrations/0002_portal_documents_database_storage.sql", import.meta.url),
   },
+  {
+    id: "0003_under_scope_contract_requests",
+    url: new URL("../migrations/0003_under_scope_contract_requests.sql", import.meta.url),
+  },
+  {
+    id: "0004_contract_terms",
+    url: new URL("../migrations/0004_contract_terms.sql", import.meta.url),
+  },
 ].map(async (migration) => ({ ...migration, sql: await readFile(migration.url, "utf8") })));
 const client = await pool.connect();
 

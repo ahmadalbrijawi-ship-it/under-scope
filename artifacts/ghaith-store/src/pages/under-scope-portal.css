@@ -680,6 +680,129 @@
   color: #47734c;
 }
 
+.usp-contract-list {
+  display: grid;
+  gap: 14px;
+}
+
+.usp-contract-card {
+  display: grid;
+  gap: 12px;
+}
+
+.usp-contract-card > p {
+  margin: 0;
+  line-height: 1.8;
+}
+
+.usp-contract-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.usp-contract-heading h2 {
+  margin: 6px 0 0;
+  color: var(--usp-brown);
+  font-size: 16px;
+}
+
+.usp-contract-document {
+  padding: 18px;
+  border: 1px solid var(--usp-line);
+  border-radius: 10px;
+  background: #fff;
+}
+
+.usp-contract-letterhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--usp-line);
+  color: var(--usp-muted);
+  font-size: 11px;
+  text-align: left;
+}
+
+.usp-contract-letterhead img {
+  width: 64px;
+  height: 54px;
+  object-fit: contain;
+}
+
+.usp-contract-source-link {
+  display: inline-block;
+  margin-bottom: 10px;
+  color: var(--usp-brown);
+  font-size: 12px;
+  text-decoration: underline;
+}
+
+.usp-contract-document h3 {
+  margin: 0 0 12px;
+  color: var(--usp-brown);
+  font-size: 18px;
+}
+
+.usp-contract-document pre {
+  margin: 16px 0;
+  color: var(--usp-brown);
+  font: inherit;
+  line-height: 2;
+  white-space: pre-wrap;
+}
+
+.usp-contract-update {
+  display: grid;
+  gap: 12px;
+}
+
+.usp-contract-consent {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  color: var(--usp-brown);
+  font-size: 12px;
+  line-height: 1.8;
+}
+
+.usp-contract-consent input {
+  margin-top: 5px;
+  accent-color: var(--usp-gold);
+}
+
+@media print {
+  body * {
+    visibility: hidden !important;
+  }
+
+  .usp-contract-card.is-approved .usp-contract-document,
+  .usp-contract-card.is-approved .usp-contract-document * {
+    visibility: visible !important;
+  }
+
+  .usp-contract-card.is-approved .usp-contract-document {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    border: 0;
+    padding: 0;
+  }
+
+  .usp-contract-source-link {
+    display: none !important;
+  }
+
+  .usp-contract-card:not(.is-approved),
+  .usp-contract-card.is-approved:not([data-print-target="true"]) {
+    display: none !important;
+  }
+}
+
 .usp-table-wrap {
   overflow: auto;
   border: 1px solid var(--usp-line);
