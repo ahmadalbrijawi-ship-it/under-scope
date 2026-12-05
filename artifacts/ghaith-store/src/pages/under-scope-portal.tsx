@@ -71,6 +71,7 @@ type ContractRequest = {
   contractStartDate: string | null;
   contractEndDate: string | null;
   status: string;
+  archivedAt: string | null;
   companyNote: string;
   clientSignatureName: string;
   clientSignedAt: string | null;
@@ -232,11 +233,34 @@ export default function UnderScopePortal() {
   const [notice, setNotice] = useState("");
   const [form, setForm] = useState<string | null>(null);
   const [printingContractId, setPrintingContractId] = useState<number | null>(null);
+  const [contractSearch, setContractSearch] = useState("");
+  const [contractStatusFilter, setContractStatusFilter] = useState("all");
+  const [contractArchiveFilter, setContractArchiveFilter] = useState<"active" | "archived" | "all">("active");
+  const [userSearch, setUserSearch] = useState("");
+  const [userRoleFilter, setUserRoleFilter] = useState("all");
+  const [userStatusFilter, setUserStatusFilter] = useState("all");
 
   const nav = useMemo(() => user ? navFor[user.role] : [], [user]);
   const direction = language === "ar" ? "rtl" : "ltr";
   const english = language === "en";
   const tr = (arabic: string, en: string) => english ? en : arabic;
+  const filteredContracts = data.contracts.filter((request) => {
+    if (user?.role === "ceo" && contractArchiveFilter === "active" && request.archivedAt) return false;
+    if (user?.role === "ceo" && contractArchiveFilter === "archived" && !request.archivedAt) return false;
+    if (user?.role === "ceo" && contractStatusFilter !== "all" && request.status !== contractStatusFilter) return false;
+    const query = contractSearch.trim().toLocaleLowerCase("ar");
+    return !query || [request.entityName, request.representativeName, request.requestedService, String(request.id)]
+      .some((value) => value.toLocaleLowerCase("ar").includes(query));
+  });
+  const filteredUsers = data.users.filter((account) => {
+    if (userRoleFilter !== "all" && account.role !== userRoleFilter) return false;
+    if (userStatusFilter === "active" && !account.isActive) return false;
+    if (userStatusFilter === "inactive" && account.isActive) return false;
+    const query = userSearch.trim().toLocaleLowerCase("ar");
+    const entityName = data.entities.find((entity) => entity.id === account.entityId)?.name ?? "";
+    return !query || [account.fullName, account.email, entityName]
+      .some((value) => value.toLocaleLowerCase("ar").includes(query));
+  });
 
   async function loadData(activeUser: PortalUser) {
     setLoading(true);
@@ -457,6 +481,15 @@ export default function UnderScopePortal() {
           ])} />
         </>}
         {page === "contracts" && <>
+          {user.role === "ceo" && <div className="usp-admin-filters">
+            <Field label={tr("بحث بالعقد أو المنشأة أو العميل", "Search contracts, entities, or clients")}><Input value={contractSearch} onChange={(event) => setContractSearch(event.target.value)} placeholder={tr("اسم أو رقم الطلب أو الخدمة", "Name, request ID, or service")} /></Field>
+            <Field label={tr("حالة العقد", "Contract status")}><Select value={contractStatusFilter} onChange={(event) => setContractStatusFilter(event.target.value)}>
+              <option value="all">{tr("كل الحالات", "All statuses")}</option><option value="pending_review">{tr("بانتظار المراجعة", "Pending review")}</option><option value="awaiting_client_signature">{tr("بانتظار توقيع العميل", "Awaiting client signature")}</option><option value="client_signed">{tr("بانتظار اعتماد الشركة", "Awaiting company approval")}</option><option value="approved">{tr("معتمد", "Approved")}</option><option value="rejected">{tr("مرفوض", "Rejected")}</option>
+            </Select></Field>
+            <Field label={tr("عرض السجلات", "Records")}><Select value={contractArchiveFilter} onChange={(event) => setContractArchiveFilter(event.target.value as "active" | "archived" | "all")}>
+              <option value="active">{tr("العقود الحالية", "Current contracts")}</option><option value="archived">{tr("الأرشيف", "Archived")}</option><option value="all">{tr("الكل", "All")}</option>
+            </Select></Field>
+          </div>}
           {form === "contracts" && user.role === "client" && <FormPanel title="طلب إعداد عقد" onCancel={() => setForm(null)} onSubmit={(event) => {
             event.preventDefault(); const f = new FormData(event.currentTarget);
             void submitJson("/portal/contracts", {
@@ -472,12 +505,29 @@ export default function UnderScopePortal() {
             <Field label="ملاحظات إضافية"><TextArea name="customerNotes" maxLength={2000} rows={3} /></Field>
             <p className="usp-note usp-span-all">يرتبط الطلب تلقائيًا بالمنشأة المسجلة في حسابك. بعد مراجعة الشركة ستجد العقد هنا للتوقيع، ثم تعتمده الشركة.</p>
           </FormPanel>}
-          {!data.contracts.length ? <Empty>لا توجد طلبات عقود.</Empty> : <div className="usp-contract-list">{data.contracts.map((request) =>
+          {!filteredContracts.length ? <Empty>{data.contracts.length ? tr("لا توجد عقود تطابق خيارات البحث.", "No contracts match these filters.") : tr("لا توجد طلبات عقود.", "No contract requests yet.")}</Empty> : <div className="usp-contract-list">{filteredContracts.map((request) =>
             <article className={`usp-card usp-contract-card ${request.status === "approved" ? "is-approved" : ""}`} data-contract-status={request.status} data-print-target={printingContractId === request.id ? "true" : "false"} key={request.id}>
               <div className="usp-contract-heading">
                 <div><span className="usp-eyebrow">{user.role === "ceo" ? request.entityName : "طلب عقد"}</span><h2>{request.representativeName}{request.representativeTitle ? ` · ${request.representativeTitle}` : ""}</h2></div>
                 <Status value={request.status} label={contractRequestStatusLabel(request.status)} />
               </div>
+              {user.role === "ceo" && <div className="usp-admin-row-actions">
+                {["pending_review", "client_signed"].includes(request.status) && <button type="button" className="usp-link-button" onClick={() => {
+                  if (window.confirm(tr("هل تريد رفض طلب العقد؟", "Reject this contract request?"))) void submitJson(`/portal/contracts/${request.id}`, { status: "rejected" }, "PATCH");
+                }}>{tr("رفض الطلب", "Reject request")}</button>}
+                <button type="button" className="usp-link-button" onClick={() => {
+                  const restoring = Boolean(request.archivedAt);
+                  if (window.confirm(restoring ? tr("استعادة هذا العقد وإظهاره للعميل؟", "Restore this contract and show it to the client?") : tr("أرشفة العقد وإخفاؤه من حساب العميل؟ سيبقى محفوظًا في سجل الإدارة.", "Archive this contract and hide it from the client? It will remain in the admin records."))) {
+                    void submitJson(`/portal/contracts/${request.id}`, { archived: !restoring }, "PATCH");
+                  }
+                }}>{request.archivedAt ? tr("استعادة من الأرشيف", "Restore from archive") : tr("أرشفة", "Archive")}</button>
+                {!request.archivedAt && ["pending_review", "rejected"].includes(request.status) && !request.clientSignedAt && !request.approvedAt && <button type="button" className="usp-link-button is-danger" onClick={() => {
+                  if (window.confirm(tr("سيُحذف طلب العقد نهائيًا لأنه لم يُوقّع. هل تريد المتابعة؟", "This unsigned contract request will be permanently deleted. Continue?"))) {
+                    void submitJson(`/portal/contracts/${request.id}`, {}, "DELETE");
+                  }
+                }}>{tr("حذف الطلب", "Delete request")}</button>}
+              </div>}
+              {request.archivedAt && user.role === "ceo" && <p className="usp-note">{tr("هذا العقد مؤرشف ولن يظهر للعميل.", "This contract is archived and hidden from the client.")}</p>}
               <p><b>الخدمة المطلوبة:</b> {request.requestedService}</p>
               {request.customerNotes && <p><b>ملاحظات العميل:</b> {request.customerNotes}</p>}
               <p className="usp-muted">المنشأة: {request.entityName} · السجل التجاري: {request.commercialRegNo || "—"} · قيمة الباقة: {request.packageValue ? money(request.packageValue) : "بانتظار تحديدها"}</p>
@@ -565,14 +615,29 @@ export default function UnderScopePortal() {
             <Field label="منشأة العميل (لحساب العميل)"><Select name="entityId"><option value="">—</option>{data.entities.map((entity) => <option key={entity.id} value={entity.id}>{entity.name}</option>)}</Select></Field>
             <p className="usp-note usp-span-all">لا تشارك كلمة المرور المؤقتة عبر قناة عامة. يمكن تحديث كلمة المرور من لوحة المستخدمين.</p>
           </FormPanel>}
-          <Table headers={["الاسم", "البريد", "الدور", "المنشأة", "الحالة", "الإجراء"]} rows={data.users.map((account) => [
+          <div className="usp-admin-filters">
+            <Field label={tr("بحث بالاسم أو البريد أو المنشأة", "Search name, email, or entity")}><Input value={userSearch} onChange={(event) => setUserSearch(event.target.value)} placeholder={tr("اكتب للبحث", "Type to search")} /></Field>
+            <Field label={tr("الدور", "Role")}><Select value={userRoleFilter} onChange={(event) => setUserRoleFilter(event.target.value)}>
+              <option value="all">{tr("كل الأدوار", "All roles")}</option><option value="ceo">{tr("الرئيس التنفيذي", "CEO")}</option><option value="inspector">{tr("مفتش امتثال", "Compliance inspector")}</option><option value="pro">{tr("معقب الشركة", "Company PRO")}</option><option value="finance_ops">{tr("المالية والعمليات", "Finance and operations")}</option><option value="client">{tr("عميل", "Client")}</option>
+            </Select></Field>
+            <Field label={tr("حالة الحساب", "Account status")}><Select value={userStatusFilter} onChange={(event) => setUserStatusFilter(event.target.value)}>
+              <option value="all">{tr("الكل", "All")}</option><option value="active">{tr("نشط", "Active")}</option><option value="inactive">{tr("موقوف", "Inactive")}</option>
+            </Select></Field>
+          </div>
+          <p className="usp-note">{tr("لحذف حساب، أوقفه أولًا. لا يمكن حذف أو إيقاف حساب المدير.", "Deactivate an account before deleting it. CEO accounts cannot be deactivated or deleted.")}</p>
+          <Table headers={["الاسم", "البريد", "الدور", "المنشأة", "الحالة", "الإجراء"]} rows={filteredUsers.map((account) => [
             <b>{account.fullName}</b>, account.email,
-            <Select aria-label={`صلاحية ${account.fullName}`} value={account.role} onChange={(event) => void submitJson(`/portal/users/${account.id}`, { role: event.target.value }, "PATCH")}>
-              <option value="ceo">الرئيس التنفيذي</option><option value="inspector">مفتش امتثال</option><option value="pro">معقب الشركة</option><option value="finance_ops">المالية والعمليات</option><option value="client" disabled={!account.entityId}>العميل</option>
+            <Select aria-label={`صلاحية ${account.fullName}`} value={account.role} disabled={account.role === "ceo"} onChange={(event) => void submitJson(`/portal/users/${account.id}`, { role: event.target.value }, "PATCH")}>
+              <option value="ceo">{tr("الرئيس التنفيذي", "CEO")}</option><option value="inspector">{tr("مفتش امتثال", "Compliance inspector")}</option><option value="pro">{tr("معقب الشركة", "Company PRO")}</option><option value="finance_ops">{tr("المالية والعمليات", "Finance and operations")}</option><option value="client" disabled={!account.entityId}>{tr("العميل", "Client")}</option>
             </Select>,
             data.entities.find((e) => e.id === account.entityId)?.name ?? "—",
-            <Status value={account.isActive ? "active" : "inactive"} label={account.isActive ? "نشط" : "موقوف"} />,
-            <button type="button" className="usp-link-button" onClick={() => void submitJson(`/portal/users/${account.id}`, { isActive: !account.isActive }, "PATCH")}>{account.isActive ? "إيقاف" : "تفعيل"}</button>,
+            <Status value={account.isActive ? "active" : "inactive"} label={account.isActive ? tr("نشط", "Active") : tr("موقوف", "Inactive")} />,
+            <div className="usp-admin-row-actions">
+              <button type="button" className="usp-link-button" disabled={account.role === "ceo"} title={account.role === "ceo" ? tr("حساب المدير محمي", "CEO account is protected") : ""} onClick={() => void submitJson(`/portal/users/${account.id}`, { isActive: !account.isActive }, "PATCH")}>{account.isActive ? tr("إيقاف", "Deactivate") : tr("تفعيل", "Activate")}</button>
+              <button type="button" className="usp-link-button is-danger" disabled={account.isActive || account.role === "ceo"} title={account.isActive ? tr("أوقف الحساب أولًا", "Deactivate the account first") : account.role === "ceo" ? tr("لا يمكن حذف حساب المدير", "CEO accounts cannot be deleted") : ""} onClick={() => {
+                if (window.confirm(tr(`حذف حساب ${account.fullName} نهائيًا؟`, `Permanently delete ${account.fullName}'s account?`))) void submitJson(`/portal/users/${account.id}`, {}, "DELETE");
+              }}>{tr("حذف", "Delete")}</button>
+            </div>,
           ])} />
         </>}
         {page === "licenses" && <>
