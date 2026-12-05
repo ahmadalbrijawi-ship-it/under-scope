@@ -62,6 +62,7 @@ const cookieName = "under_scope_portal";
 const secret = process.env.SESSION_SECRET ?? "development-session-secret";
 const documents = new PortalDocumentStorage();
 const roles: PortalRole[] = ["ceo", "inspector", "pro", "finance_ops", "client"];
+const staffRoles: PortalRole[] = ["ceo", "inspector", "pro", "finance_ops"];
 const loginAttempts = new Map<string, { count: number; resetAt: number }>();
 const loginWindowMs = 15 * 60 * 1000;
 const loginAttemptLimit = 10;
@@ -359,7 +360,7 @@ router.post("/portal/logout", (_req, res) => {
   res.json({ authenticated: false });
 });
 
-router.get("/portal/overview", requirePortalRoles(...roles), async (req, res) => {
+router.get("/portal/overview", requirePortalRoles(...staffRoles), async (req, res) => {
   const who = actor(req);
   const proEntityIds = who.role === "pro" && who.userId ? await assignedEntityIds(who.userId) : [];
   const [entities, licenses, findings, attendance, finance, notifications] = await Promise.all([
@@ -399,7 +400,7 @@ router.get("/portal/overview", requirePortalRoles(...roles), async (req, res) =>
   });
 });
 
-router.get("/portal/entities", requirePortalRoles(...roles), async (req, res) => {
+router.get("/portal/entities", requirePortalRoles(...staffRoles), async (req, res) => {
   const who = actor(req);
   const proEntityIds = who.role === "pro" && who.userId ? await assignedEntityIds(who.userId) : [];
   const rows = await db.select().from(entitiesTable)
@@ -836,7 +837,7 @@ router.patch("/portal/licenses/:id", requirePortalRoles("ceo", "pro"), async (re
   res.json(updated);
 });
 
-router.get("/portal/audits", requirePortalRoles(...roles), async (req, res) => {
+router.get("/portal/audits", requirePortalRoles(...staffRoles), async (req, res) => {
   const who = actor(req);
   if (who.role === "pro") {
     res.status(403).json({ error: "هذا الدور لا يملك صلاحية الاطلاع على التدقيق." });
@@ -924,7 +925,7 @@ router.patch("/portal/audit-findings/:id", requirePortalRoles("ceo", "inspector"
   res.json(updated);
 });
 
-router.get("/portal/attendance", requirePortalRoles("ceo", "finance_ops", "client"), async (req, res) => {
+router.get("/portal/attendance", requirePortalRoles("ceo", "finance_ops"), async (req, res) => {
   const who = actor(req);
   const rows = await db.select({ log: attendanceLogsTable, entityName: entitiesTable.name })
     .from(attendanceLogsTable)
@@ -980,7 +981,7 @@ router.patch("/portal/attendance/:id", requirePortalRoles("ceo", "finance_ops"),
   res.json(updated);
 });
 
-router.get("/portal/finance", requirePortalRoles("ceo", "finance_ops", "client"), async (req, res) => {
+router.get("/portal/finance", requirePortalRoles("ceo", "finance_ops"), async (req, res) => {
   const who = actor(req);
   const rows = await db.select().from(financialEntriesTable)
     .where(who.role === "client" ? eq(financialEntriesTable.entityId, who.entityId!) : undefined)
@@ -1054,7 +1055,7 @@ function monthRange(month: string) {
   return { start, next };
 }
 
-router.get("/portal/reports", requirePortalRoles("ceo", "finance_ops", "client"), async (req, res) => {
+router.get("/portal/reports", requirePortalRoles("ceo", "finance_ops"), async (req, res) => {
   const who = actor(req);
   const reports = await db.select().from(monthlyReportsTable)
     .where(who.role === "client" ? eq(monthlyReportsTable.entityId, who.entityId!) : undefined)
@@ -1128,7 +1129,7 @@ router.post("/portal/reports", requirePortalRoles("ceo", "finance_ops"), async (
   res.status(201).json(report);
 });
 
-router.get("/portal/documents", requirePortalRoles(...roles), async (req, res) => {
+router.get("/portal/documents", requirePortalRoles(...staffRoles), async (req, res) => {
   const who = actor(req);
   const proEntityIds = who.role === "pro" && who.userId ? await assignedEntityIds(who.userId) : [];
   const rows = await db.select({
@@ -1146,7 +1147,7 @@ router.get("/portal/documents", requirePortalRoles(...roles), async (req, res) =
 
 router.post(
   "/portal/documents/upload",
-  requirePortalRoles(...roles),
+  requirePortalRoles(...staffRoles),
   express.raw({ type: [...portalDocumentContentTypes], limit: maxPortalDocumentBytes }),
   async (req, res) => {
     const parsed = z.object({
@@ -1214,7 +1215,7 @@ router.post(
   },
 );
 
-router.post("/portal/documents/upload-url", requirePortalRoles(...roles), async (req, res) => {
+router.post("/portal/documents/upload-url", requirePortalRoles(...staffRoles), async (req, res) => {
   const parsed = z.object({
     entityId: z.number().int().positive(),
     contentType: z.enum(["application/pdf", "image/jpeg", "image/png", "image/webp"]),
@@ -1231,7 +1232,7 @@ router.post("/portal/documents/upload-url", requirePortalRoles(...roles), async 
   res.json(await documents.createUpload(parsed.data.entityId, parsed.data.contentType));
 });
 
-router.post("/portal/documents", requirePortalRoles(...roles), async (req, res) => {
+router.post("/portal/documents", requirePortalRoles(...staffRoles), async (req, res) => {
   const parsed = documentInput.safeParse(req.body);
   if (issueResult(res, parsed)) return;
   const who = actor(req);
@@ -1255,7 +1256,7 @@ router.post("/portal/documents", requirePortalRoles(...roles), async (req, res) 
   res.status(201).json(created);
 });
 
-router.get("/portal/documents/:id/download-url", requirePortalRoles(...roles), async (req, res) => {
+router.get("/portal/documents/:id/download-url", requirePortalRoles(...staffRoles), async (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isSafeInteger(id) || id < 1) {
     res.status(400).json({ error: "معرّف الملف غير صالح." });
@@ -1273,7 +1274,7 @@ router.get("/portal/documents/:id/download-url", requirePortalRoles(...roles), a
   res.json({ downloadUrl: await documents.getSignedReadUrl(document.objectKey) });
 });
 
-router.get("/portal/documents/:id/download", requirePortalRoles(...roles), async (req, res) => {
+router.get("/portal/documents/:id/download", requirePortalRoles(...staffRoles), async (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isSafeInteger(id) || id < 1) {
     res.status(400).json({ error: "معرّف الملف غير صالح." });
@@ -1300,7 +1301,7 @@ router.get("/portal/documents/:id/download", requirePortalRoles(...roles), async
   res.type(document.contentType).send(document.fileData);
 });
 
-router.get("/portal/support-requests", requirePortalRoles(...roles), async (req, res) => {
+router.get("/portal/support-requests", requirePortalRoles(...staffRoles), async (req, res) => {
   const who = actor(req);
   const proEntityIds = who.role === "pro" && who.userId ? await assignedEntityIds(who.userId) : [];
   const rows = await db.select().from(supportRequestsTable)
@@ -1309,7 +1310,7 @@ router.get("/portal/support-requests", requirePortalRoles(...roles), async (req,
   res.json(rows);
 });
 
-router.post("/portal/support-requests", requirePortalRoles(...roles), async (req, res) => {
+router.post("/portal/support-requests", requirePortalRoles(...staffRoles), async (req, res) => {
   const parsed = supportInput.safeParse(req.body);
   if (issueResult(res, parsed)) return;
   const who = actor(req);
@@ -1367,7 +1368,7 @@ router.get("/portal/audit-log", requirePortalRoles("ceo"), async (_req, res) => 
   res.json(rows);
 });
 
-router.post("/portal/notifications/:id/read", requirePortalRoles(...roles), async (req, res) => {
+router.post("/portal/notifications/:id/read", requirePortalRoles(...staffRoles), async (req, res) => {
   const who = actor(req);
   const id = Number(req.params.id);
   if (!who.userId || !Number.isSafeInteger(id) || id < 1) {
