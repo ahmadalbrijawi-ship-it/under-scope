@@ -1,8 +1,16 @@
 import { readFile } from "node:fs/promises";
 import { pool } from "./index.ts";
 
-const migrationId = "0001_under_scope_portal";
-const migrationSql = await readFile(new URL("../migrations/0001_under_scope_portal.sql", import.meta.url), "utf8");
+const migrations = await Promise.all([
+  {
+    id: "0001_under_scope_portal",
+    url: new URL("../migrations/0001_under_scope_portal.sql", import.meta.url),
+  },
+  {
+    id: "0002_portal_documents_database_storage",
+    url: new URL("../migrations/0002_portal_documents_database_storage.sql", import.meta.url),
+  },
+].map(async (migration) => ({ ...migration, sql: await readFile(migration.url, "utf8") })));
 const client = await pool.connect();
 
 try {
@@ -14,13 +22,15 @@ try {
       applied_at timestamptz NOT NULL DEFAULT now()
     )
   `);
-  const { rows } = await client.query(
-    "SELECT id FROM under_scope_schema_migrations WHERE id = $1",
-    [migrationId],
-  );
-  if (rows.length === 0) {
-    await client.query(migrationSql);
-    await client.query("INSERT INTO under_scope_schema_migrations (id) VALUES ($1)", [migrationId]);
+  for (const migration of migrations) {
+    const { rows } = await client.query(
+      "SELECT id FROM under_scope_schema_migrations WHERE id = $1",
+      [migration.id],
+    );
+    if (rows.length === 0) {
+      await client.query(migration.sql);
+      await client.query("INSERT INTO under_scope_schema_migrations (id) VALUES ($1)", [migration.id]);
+    }
   }
   await client.query("COMMIT");
 } catch (error) {

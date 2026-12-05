@@ -1,5 +1,6 @@
-import { Router, type IRouter, type NextFunction, type Request, type Response } from "express";
-import { and, desc, eq, gte, inArray, lte, ne } from "drizzle-orm";
+import express, { Router, type IRouter, type NextFunction, type Request, type Response } from "express";
+import { and, desc, eq, gte, inArray, lte, ne, sql } from "drizzle-orm";
+import { randomUUID } from "node:crypto";
 import { z } from "zod/v4";
 import { db } from "@workspace/db";
 import {
@@ -18,6 +19,12 @@ import {
 } from "@workspace/db/schema";
 import { logger } from "../lib/logger.ts";
 import { PortalDocumentStorage } from "../lib/portalDocumentStorage.ts";
+import {
+  canStorePortalDocument,
+  maxPortalDocumentBytes,
+  portalDocumentContentTypes,
+  sanitizePortalDocumentFileName,
+} from "../portal-document-validation.ts";
 import {
   constantTimeEqual,
   createPortalSession,
@@ -924,11 +931,88 @@ router.post("/portal/reports", requirePortalRoles("ceo", "finance_ops"), async (
 router.get("/portal/documents", requirePortalRoles(...roles), async (req, res) => {
   const who = actor(req);
   const proEntityIds = who.role === "pro" && who.userId ? await assignedEntityIds(who.userId) : [];
-  const rows = await db.select().from(portalDocumentsTable)
+  const rows = await db.select({
+    id: portalDocumentsTable.id,
+    entityId: portalDocumentsTable.entityId,
+    documentType: portalDocumentsTable.documentType,
+    originalFileName: portalDocumentsTable.originalFileName,
+    contentType: portalDocumentsTable.contentType,
+    createdAt: portalDocumentsTable.createdAt,
+  }).from(portalDocumentsTable)
     .where(who.role === "client" ? eq(portalDocumentsTable.entityId, who.entityId!) : who.role === "pro" ? inArray(portalDocumentsTable.entityId, proEntityIds) : undefined)
     .orderBy(desc(portalDocumentsTable.createdAt));
   res.json(rows);
 });
+
+router.post(
+  "/portal/documents/upload",
+  requirePortalRoles(...roles),
+  express.raw({ type: [...portalDocumentContentTypes], limit: maxPortalDocumentBytes }),
+  async (req, res) => {
+    const parsed = z.object({
+      entityId: z.coerce.number().int().positive(),
+      documentType: z.string().trim().min(2).max(100),
+      originalFileName: z.string().trim().min(1).max(255),
+    }).safeParse(req.query);
+    if (issueResult(res, parsed)) return;
+    const contentType = z.enum(portalDocumentContentTypes).safeParse(req.get("content-type")?.split(";")[0].trim().toLowerCase());
+    if (!contentType.success || !Buffer.isBuffer(req.body) || req.body.length < 1) {
+      res.status(400).json({ error: "بيانات الملف غير صالحة أو نوعه غير مدعوم." });
+      return;
+    }
+
+    const who = actor(req);
+    if (!(await canAccessEntity(who, parsed.data.entityId))) {
+      res.status(404).json({ error: "المنشأة غير موجودة." });
+      return;
+    }
+
+    const originalFileName = sanitizePortalDocumentFileName(parsed.data.originalFileName);
+    const objectKey = `database:${randomUUID()}`;
+    const uploadedData = req.body as Buffer;
+    const result = await db.transaction(async (tx) => {
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('under-scope-document-storage'))`);
+      const [usage] = await tx.select({
+        totalBytes: sql<string>`COALESCE(SUM(OCTET_LENGTH(${portalDocumentsTable.fileData})), 0)::text`,
+      }).from(portalDocumentsTable).where(eq(portalDocumentsTable.storageBackend, "database"));
+      if (!canStorePortalDocument(Number(usage?.totalBytes ?? 0), uploadedData.length)) {
+        return { limitReached: true as const };
+      }
+
+      const [document] = await tx.insert(portalDocumentsTable).values({
+        entityId: parsed.data.entityId,
+        documentType: parsed.data.documentType,
+        originalFileName,
+        contentType: contentType.data,
+        objectKey,
+        storageBackend: "database",
+        fileData: uploadedData,
+        uploadedBy: who.userId,
+      }).returning({
+        id: portalDocumentsTable.id,
+        entityId: portalDocumentsTable.entityId,
+        documentType: portalDocumentsTable.documentType,
+        originalFileName: portalDocumentsTable.originalFileName,
+        contentType: portalDocumentsTable.contentType,
+        createdAt: portalDocumentsTable.createdAt,
+      });
+      if (document) {
+        await recordAudit(tx, who, "uploaded", "document", document.id, document.entityId, { documentType: document.documentType });
+      }
+      return { limitReached: false as const, document };
+    });
+
+    if (result.limitReached) {
+      res.status(413).json({ error: "وصل التخزين المؤقت للمستندات إلى حده (100 ميغابايت). احذف مستندات قديمة أو جهّز التخزين الدائم." });
+      return;
+    }
+    if (!result.document) {
+      res.status(500).json({ error: "تعذر حفظ المستند." });
+      return;
+    }
+    res.status(201).json(result.document);
+  },
+);
 
 router.post("/portal/documents/upload-url", requirePortalRoles(...roles), async (req, res) => {
   const parsed = z.object({
@@ -982,7 +1066,38 @@ router.get("/portal/documents/:id/download-url", requirePortalRoles(...roles), a
     res.status(404).json({ error: "الملف غير موجود." });
     return;
   }
+  if (document.storageBackend === "database") {
+    res.json({ downloadUrl: `/api/portal/documents/${id}/download` });
+    return;
+  }
   res.json({ downloadUrl: await documents.getSignedReadUrl(document.objectKey) });
+});
+
+router.get("/portal/documents/:id/download", requirePortalRoles(...roles), async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id) || id < 1) {
+    res.status(400).json({ error: "معرّف الملف غير صالح." });
+    return;
+  }
+  const [document] = await db.select({
+    entityId: portalDocumentsTable.entityId,
+    originalFileName: portalDocumentsTable.originalFileName,
+    contentType: portalDocumentsTable.contentType,
+    storageBackend: portalDocumentsTable.storageBackend,
+    fileData: portalDocumentsTable.fileData,
+  }).from(portalDocumentsTable).where(eq(portalDocumentsTable.id, id)).limit(1);
+  if (!document || document.storageBackend !== "database" || !document.fileData || !(await canAccessEntity(actor(req), document.entityId))) {
+    res.status(404).json({ error: "الملف غير موجود." });
+    return;
+  }
+  const encodedFileName = encodeURIComponent(document.originalFileName).replace(/[!'()*]/g, (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`);
+  res.set({
+    "Cache-Control": "private, no-store",
+    "Content-Disposition": `attachment; filename="document"; filename*=UTF-8''${encodedFileName}`,
+    "Content-Length": String(document.fileData.length),
+    "X-Content-Type-Options": "nosniff",
+  });
+  res.type(document.contentType).send(document.fileData);
 });
 
 router.get("/portal/support-requests", requirePortalRoles(...roles), async (req, res) => {

@@ -325,22 +325,20 @@ export default function UnderScopePortal() {
     setError("");
     setNotice("");
     try {
-      const signed = await portalApi<{ uploadUrl: string; objectKey: string }>("/portal/documents/upload-url", {
-        method: "POST", body: JSON.stringify({ entityId, contentType: file.type }),
+      const query = new URLSearchParams({
+        entityId: String(entityId),
+        documentType: String(values.get("documentType") ?? "مستند"),
+        originalFileName: file.name,
       });
-      const uploaded = await fetch(signed.uploadUrl, { method: "PUT", headers: { "Content-Type": file.type }, body: file });
-      if (!uploaded.ok) throw new Error("تعذر رفع الملف إلى التخزين الآمن.");
-      await portalApi("/portal/documents", {
+      const uploaded = await fetch(`/api/portal/documents/upload?${query}`, {
         method: "POST",
-        body: JSON.stringify({
-          entityId,
-          documentType: String(values.get("documentType") ?? "مستند"),
-          originalFileName: file.name,
-          contentType: file.type,
-          objectKey: signed.objectKey,
-        }),
+        credentials: "same-origin",
+        headers: { "Content-Type": file.type },
+        body: file,
       });
-      setNotice("تم رفع الملف وحفظه بأمان.");
+      const responseBody = await uploaded.json().catch(() => ({})) as { error?: string };
+      if (!uploaded.ok) throw new Error(responseBody.error ?? "تعذر رفع الملف إلى البوابة.");
+      setNotice("تم رفع الملف وحفظه داخل البوابة.");
       setForm(null);
       await loadData(user);
     } catch (cause) {
@@ -527,8 +525,8 @@ export default function UnderScopePortal() {
         </>}
         {page === "documents" && <>
           {form === "documents" && <form className="usp-form-panel" onSubmit={uploadDocument}>
-            <div className="usp-form-heading"><h3>رفع وثيقة إلى التخزين الآمن</h3><button type="button" className="usp-icon-button" onClick={() => setForm(null)}>×</button></div>
-            <div className="usp-form-grid"><Field label="المنشأة"><EntitySelect entities={data.entities} /></Field><Field label="نوع الملف"><Select name="documentType"><option value="commercial_register">السجل التجاري</option><option value="municipality_license">رخصة بلدي</option><option value="civil_defense">الدفاع المدني</option><option value="lease">عقد الإيجار</option><option value="national_address">العنوان الوطني</option><option value="invoice">فاتورة</option><option value="audit_photo">صورة تدقيق</option><option value="other">أخرى</option></Select></Field><Field label="PDF أو صورة (حتى 10 ميغابايت)"><Input name="file" type="file" accept=".pdf,image/jpeg,image/png,image/webp" required /></Field><p className="usp-note usp-span-all">تُرفع الملفات إلى تخزين خاص؛ لا تُحفظ على جهاز الموظف أو في مجلد عام.</p></div><div className="usp-form-actions"><button className="usp-button usp-button-primary" type="submit"><Upload size={16} />رفع آمن</button><button className="usp-button usp-button-quiet" type="button" onClick={() => setForm(null)}>إلغاء</button></div>
+            <div className="usp-form-heading"><h3>رفع وثيقة إلى البوابة</h3><button type="button" className="usp-icon-button" onClick={() => setForm(null)}>×</button></div>
+            <div className="usp-form-grid"><Field label="المنشأة"><EntitySelect entities={data.entities} /></Field><Field label="نوع الملف"><Select name="documentType"><option value="commercial_register">السجل التجاري</option><option value="municipality_license">رخصة بلدي</option><option value="civil_defense">الدفاع المدني</option><option value="lease">عقد الإيجار</option><option value="national_address">العنوان الوطني</option><option value="invoice">فاتورة</option><option value="audit_photo">صورة تدقيق</option><option value="other">أخرى</option></Select></Field><Field label="PDF أو صورة (حتى 10 ميغابايت)"><Input name="file" type="file" accept=".pdf,image/jpeg,image/png,image/webp" required /></Field><p className="usp-note usp-span-all">تُحفظ الملفات بشكل خاص داخل البوابة. التخزين المؤقت محدود بـ100 ميغابايت إجمالًا؛ انقل الملفات إلى التخزين الدائم قبل انتهاء قاعدة البيانات المجانية.</p></div><div className="usp-form-actions"><button className="usp-button usp-button-primary" type="submit"><Upload size={16} />رفع</button><button className="usp-button usp-button-quiet" type="button" onClick={() => setForm(null)}>إلغاء</button></div>
           </form>}
           <Table headers={["المنشأة", "المعرف", "الملف", "النوع", "تاريخ الرفع", "الوصول"]} rows={data.documents.map((document) => [
             data.entities.find((entity) => entity.id === document.entityId)?.name ?? (user.role === "client" ? data.overview?.entity?.name : "—") ?? "—",

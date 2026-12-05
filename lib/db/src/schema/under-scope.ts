@@ -1,4 +1,8 @@
-import { boolean, date, index, integer, jsonb, numeric, pgTable, serial, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { boolean, customType, date, index, integer, jsonb, numeric, pgTable, serial, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({
+  dataType: () => "bytea",
+});
 
 export const entitiesTable = pgTable("under_scope_entities", {
   id: serial("id").primaryKey(),
@@ -138,6 +142,8 @@ export const portalDocumentsTable = pgTable("under_scope_documents", {
   originalFileName: text("original_file_name").notNull(),
   contentType: text("content_type").notNull(),
   objectKey: text("object_key").notNull().unique(),
+  storageBackend: text("storage_backend").notNull().default("google_cloud_storage"),
+  fileData: bytea("file_data"),
   uploadedBy: integer("uploaded_by").references(() => portalUsersTable.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
